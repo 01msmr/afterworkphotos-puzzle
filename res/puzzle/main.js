@@ -1,0 +1,172 @@
+// Boot, the loop, 2D / XR. The photo comes from AWP (?id=…, else the photo of the day).
+import * as THREE from 'three';
+import { loadPhotos, pickPhoto, photoUrls, fetchBitmap, bitmapTexture, dateText } from 'puzzle/data';
+import { analyze, suggest, SIZES } from 'puzzle/analyze';
+import { createStage } from 'puzzle/stage';
+import { createTable } from 'puzzle/table';
+import { Board, S } from 'puzzle/board';
+import { pieceMaterial } from 'puzzle/piece';
+import { createInput2D } from 'puzzle/input2d';
+import { loadGame, saveSoon, clearGame } from 'puzzle/save';
+import { sound } from 'puzzle/sound';
+import { winWave, infoLines, infoCard } from 'puzzle/win';
+
+const $ = id => document.getElementById(id);
+const params = new URLSearchParams(location.search);
+
+const stage = createStage($('stage'));
+const { renderer, scene, camera, root } = stage;
+const table = createTable(root);
+const app = { stage, table, board: null, photo: null, xr: null, debug: params.has('debug') };
+window.puzzle = app; // the bench and the console reach in here
+
+let photoTex = null, iconTex = null, iconBitmap = null, bitmap = null, material = null, input = null, saved = null, N = 12, card = null;
+const maxAniso = Math.min(8, renderer.capabilities.getMaxAnisotropy());
+
+// ---- the 2D camera: straight down, the picture's top at the screen's top ---------------------
+function fitCamera() {
+	const b = app.board, size = b ? b.size : 0.6;
+	const hx = size / 2 + 0.5, hz = size / 2 + 0.4, t = Math.tan(THREE.MathUtils.degToRad(camera.fov / 2));
+	const h = Math.max(hz / t, hx / (t * camera.aspect));
+	camera.up.set(0, 0, -1);
+	camera.position.set(0, h, 0.0001); camera.lookAt(0, 0, 0);
+}
+addEventListener('resize', () => { if (!renderer.xr.isPresenting) fitCamera(); });
+
+// ---- a game ------------------------------------------------------------------------------------------
+function startGame(n, restore) {
+	if (app.board) { app.board.dispose(); material.normalMap && material.normalMap.dispose(); material.dispose(); }
+	if (card) { root.remove(card); card = null; }
+	N = n;
+	material = pieceMaterial({ photo: photoTex, icon: iconTex, size: n * S });
+	const seed = restore ? restore.seed : (Math.random() * 2 ** 32) >>> 0;
+	const board = new Board(root, { N: n, seed, material });
+	app.board = board;
+	table.setFrame(board.size);
+	if (restore) board.restore(restore); else board.scatter();
+	board.onGrab = () => sound.grab();
+	board.onLand = () => { sound.drop(); persist(); };
+	board.onSnap = () => { sound.snap(); persist(); };
+	board.onWin = from => won(from);
+	hud();
+	fitCamera();
+	$('start').classList.add('gone'); setTimeout(() => ($('start').hidden = true), 500);
+	$('hud').hidden = false; $('help').hidden = false; $('done').classList.remove('on');
+	input.enabled = true;
+	persist();
+}
+
+const persist = () => { const b = app.board; if (b && !b.won) saveSoon(app.photo.id, () => b.toSave()); };
+
+function won(from) {
+	const b = app.board;
+	sound.win(); winWave(b, from);
+	clearGame(app.photo.id);
+	const lines = infoLines(app.photo, b.time);
+	$('d-title').textContent = lines[0];
+	$('d-desc').textContent = app.photo.desc || '';
+	$('d-meta').textContent = `${dateText(app.photo.taken)} · ${lines[lines.length - 1]}`;
+	setTimeout(() => $('done').classList.add('on'), 900);
+	if (renderer.xr.isPresenting) { card = infoCard(lines); card.position.set(0, 0.5, b.size / 2 + 0.1); card.rotation.x = -0.5; root.add(card); }
+}
+
+let lastHud = 0;
+function hud(force) {
+	const b = app.board, now = performance.now();
+	if (!b || (!force && now - lastHud < 250)) return;
+	lastHud = now;
+	const big = Math.max(...[...b.groups].map(g => g.pieces.length));
+	const sec = Math.floor(b.time);
+	$('time').textContent = `${Math.floor(sec / 60)}:${String(sec % 60).padStart(2, '0')}`;
+	$('count').textContent = `${big} / ${b.pieces.length}`;
+	$('hints').textContent = b.hints;
+	$('hint').disabled = b.hints <= 0 || b.won;
+	$('bar').style.width = (b.progress * 100).toFixed(1) + '%';
+}
+
+// ---- the loop -------------------------------------------------------------------------------------------
+let last = performance.now();
+renderer.setAnimationLoop(() => {
+	const now = performance.now(), dt = Math.min(0.05, (now - last) / 1000); last = now;
+	if (app.board) { app.board.update(dt); hud(); }
+	if (app.xr) app.xr.update(dt);
+	renderer.render(scene, camera);
+});
+
+// ---- the start card -----------------------------------------------------------------------------------------
+function buildStart(suggested) {
+	const box = $('sizes'); box.textContent = '';
+	for (const n of SIZES) {
+		const b = document.createElement('button');
+		b.setAttribute('role', 'radio'); b.dataset.n = n;
+		b.innerHTML = `<b>${n * n}</b><small>${Math.round(n * S * 100)} cm</small>${n === suggested ? '<i>Vorschlag</i>' : ''}`;
+		b.onclick = () => select(n);
+		box.appendChild(b);
+	}
+	select(suggested);
+	const t = $('thumb').getContext('2d'); t.drawImage(bitmap, 0, 0, 800, 800);
+	$('play').onclick = () => { sound.unlock(); startGame(N); };
+	$('resume').onclick = () => { sound.unlock(); startGame(saved.N, saved); };
+	$('start').hidden = false; $('start').classList.remove('gone');
+}
+function select(n) {
+	N = n;
+	for (const b of $('sizes').children) b.setAttribute('aria-checked', String(+b.dataset.n === n));
+}
+
+$('hint').onclick = () => hint();
+$('again').onclick = () => startGame(app.board.N);
+$('d-again').onclick = () => startGame(app.board.N);
+$('menu').onclick = async () => { saved = await loadGame(app.photo.id); $('resume').hidden = !saved; $('start').hidden = false; requestAnimationFrame(() => $('start').classList.remove('gone')); };
+function hint() { if (app.board && app.board.hint()) sound.hint(); hud(true); }
+
+// ---- XR ----------------------------------------------------------------------------------------------------------
+async function offerXR() {
+	if (!navigator.xr) return;
+	const ok = await navigator.xr.isSessionSupported('immersive-ar').catch(() => false) || await navigator.xr.isSessionSupported('immersive-vr').catch(() => false);
+	if (!ok) return;
+	$('xr').hidden = false;
+	$('xr').onclick = async () => {
+		sound.unlock();
+		if (app.xr) { app.xr.end(); return; }
+		if (!app.board) startGame(N);
+		const { startXR } = await import('puzzle/xr');
+		try {
+			app.xr = await startXR({
+				app, fitCamera, input,
+				onEnd: () => { app.xr = null; $('xr').textContent = 'In XR starten'; },
+			});
+			$('xr').textContent = 'XR beenden';
+		} catch (e) { console.warn('xr', e); alert('XR ließ sich nicht starten: ' + e.message); }
+	};
+}
+
+// ---- boot ---------------------------------------------------------------------------------------------------------------
+(async () => {
+	try {
+		const photos = await loadPhotos();
+		app.photo = pickPhoto(photos, params.get('id'));
+		[bitmap, iconBitmap] = await Promise.all([fetchBitmap(photoUrls(app.photo)), fetchBitmap('/apple-touch-icon.png').catch(() => null)]);
+	} catch (e) {
+		document.body.insertAdjacentHTML('beforeend', `<div id="msg">Das Foto ließ sich nicht laden.<br>${String(e.message)}</div>`);
+		throw e;
+	}
+	const a = analyze(bitmap);
+	app.analysis = a;
+	// the texture takes the bitmap; the analysis has already read it
+	photoTex = bitmapTexture(bitmap, { anisotropy: maxAniso });
+	if (iconBitmap) iconTex = bitmapTexture(iconBitmap, { flip: false, repeat: true, anisotropy: maxAniso });
+	input = createInput2D({ canvas: renderer.domElement, camera, root, board: () => app.board, onHint: hint, onDebug: app.debug ? () => app.board.gather() : null });
+	input.enabled = false;
+	fitCamera();
+	saved = await loadGame(app.photo.id);
+	$('resume').hidden = !saved;
+	buildStart(suggest(a));
+	if (saved && saved.N) select(saved.N);
+	offerXR();
+	app.ready = true;
+	document.dispatchEvent(new Event('puzzle-ready'));
+})();
+
+export { startGame };
+app.startGame = startGame;

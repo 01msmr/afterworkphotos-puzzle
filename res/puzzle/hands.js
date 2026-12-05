@@ -1,0 +1,197 @@
+// Hand tracking only. A hand here is anything shaped like three's XRHand: `.visible`, and
+// `.joints[name] = { position, jointRadius }` in world space (hands hang off the scene, not the board).
+//   pinch   thumb tip + index tip, as a distance between SURFACES (tip centres minus both radii):
+//           closes below 0.3 cm, opens above 1.5 cm
+//   grab    the nearest piece within 2 cm of the pinch point, its whole group; the offset between hand
+//           and group is kept so nothing jumps; the grab pose goes through a One-Euro filter
+//   tap     index tip touches the same piece twice within 0.4 s, no pinch → it hops and turns over
+//   cloth   both hands pinch into empty space → every piece follows, like a tablecloth
+import * as THREE from 'three';
+
+export const PINCH_ON = 0.003, PINCH_OFF = 0.015, GRAB_R = 0.02;
+export const TAP_DOWN = 0.003, TAP_UP = 0.012, TAP_WINDOW = 0.4;
+// 0.5 for beta is nearly a no-op in metres (+0.25 Hz at 0.5 m/s): a fast hand would lag. Start at 8, tune in the headset.
+export const FILTER = { minCutoff: 1.0, beta: 8, dCutoff: 1.0 };
+
+// ---- One-Euro filter (Casiez et al. 2012) ---------------------------------------------------
+const alpha = (cutoff, dt) => { const r = 2 * Math.PI * cutoff * dt; return r / (r + 1); };
+export class OneEuro {
+	constructor({ minCutoff, beta, dCutoff } = FILTER) { Object.assign(this, { minCutoff, beta, dCutoff }); this.x = null; this.dx = 0; }
+	reset() { this.x = null; this.dx = 0; }
+	filter(v, dt) {
+		if (this.x === null || dt <= 0) { this.x = v; this.dx = 0; return v; }
+		const d = (v - this.x) / dt;
+		this.dx += alpha(this.dCutoff, dt) * (d - this.dx);
+		const a = alpha(this.minCutoff + this.beta * Math.abs(this.dx), dt);
+		this.x += a * (v - this.x);
+		return this.x;
+	}
+}
+class PoseFilter {
+	constructor() { this.f = Array.from({ length: 7 }, () => new OneEuro()); this.q = new THREE.Quaternion(); }
+	reset() { this.f.forEach(f => f.reset()); }
+	filter(p, q, dt, outP, outQ) {
+		outP.set(this.f[0].filter(p.x, dt), this.f[1].filter(p.y, dt), this.f[2].filter(p.z, dt));
+		if (this.f[3].x !== null && this.q.dot(q) < 0) this.q.set(-q.x, -q.y, -q.z, -q.w); else this.q.copy(q); // stay in one hemisphere
+		outQ.set(this.f[3].filter(this.q.x, dt), this.f[4].filter(this.q.y, dt), this.f[5].filter(this.q.z, dt), this.f[6].filter(this.q.w, dt)).normalize();
+	}
+}
+
+// ---- reading a hand ------------------------------------------------------------------------------------
+const NEED = ['wrist', 'thumb-tip', 'index-finger-tip', 'index-finger-metacarpal', 'pinky-finger-metacarpal', 'middle-finger-metacarpal'];
+export const joint = (h, n) => h.joints && h.joints[n];
+export const isValid = h => !!h && h.visible !== false && NEED.every(n => joint(h, n));
+
+// the gap between thumb and index surfaces
+export function pinchDistance(h) {
+	const a = joint(h, 'thumb-tip'), b = joint(h, 'index-finger-tip');
+	return a.position.distanceTo(b.position) - (a.jointRadius || 0) - (b.jointRadius || 0);
+}
+export const pinchPoint = (h, out = new THREE.Vector3()) => out.addVectors(joint(h, 'thumb-tip').position, joint(h, 'index-finger-tip').position).multiplyScalar(0.5);
+
+// The palm's frame: x across (index side), z along the fingers, y the palm's normal (out of the palm).
+// For a right hand with the palm down and the fingers away, the index side is left: normal = x × z points down.
+// Unverified in the headset (chirality): see docs/details.md.
+export function palmFrame(h, handedness = 'right', pos = new THREE.Vector3(), quat = new THREE.Quaternion()) {
+	const w = joint(h, 'wrist').position, mi = joint(h, 'middle-finger-metacarpal').position;
+	const x = new THREE.Vector3().subVectors(joint(h, 'index-finger-metacarpal').position, joint(h, 'pinky-finger-metacarpal').position).normalize();
+	const z = new THREE.Vector3().subVectors(mi, w).normalize();
+	const sign = handedness === 'left' ? -1 : 1;
+	const y = new THREE.Vector3().crossVectors(x, z).multiplyScalar(sign).normalize();
+	x.crossVectors(z, y).normalize();   // square it up
+	const m = new THREE.Matrix4().makeBasis(x, y, z.crossVectors(x, y));
+	quat.setFromRotationMatrix(m);
+	pos.copy(mi);
+	return { pos, quat, normal: y, forward: new THREE.Vector3().subVectors(mi, w).normalize() };
+}
+
+// ---- the interaction -------------------------------------------------------------------------------------------------
+export function createHands({ hands, getBoard, root, scene, sound, handedness = h => h.userData && h.userData.handedness || 'right', showJoints = false }) {
+	const st = hands.map(() => ({
+		pinching: false, empty: false, grab: null, lost: 0, pf: new PoseFilter(),
+		touching: false, lastPiece: null, lastT: -9, P: new THREE.Vector3(), Q: new THREE.Quaternion(), valid: false,
+	}));
+	let t = 0, cloth = null;
+	const rootInv = new THREE.Matrix4(), tmp = new THREE.Vector3(), tmpQ = new THREE.Quaternion(), Hm = new THREE.Matrix4(), Gm = new THREE.Matrix4(), one = new THREE.Vector3(1, 1, 1);
+	const toLocal = (v, out = new THREE.Vector3()) => out.copy(v).applyMatrix4(rootInv);
+
+	// a dot at each pinch point, and (in a virtual room, where there is no real hand) the joints
+	const dots = hands.map(() => {
+		const m = new THREE.Mesh(new THREE.SphereGeometry(0.006, 16, 12), new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.55, depthTest: false, toneMapped: false }));
+		m.renderOrder = 10; m.visible = false; scene.add(m); return m;
+	});
+	const jointMeshes = showJoints ? hands.map(() => {
+		const im = new THREE.InstancedMesh(new THREE.SphereGeometry(1, 10, 8), new THREE.MeshStandardMaterial({ color: 0xe8d8c8, roughness: 0.6 }), 25);
+		im.frustumCulled = false; im.visible = false; scene.add(im); return im;
+	}) : [];
+
+	function startPinch(i, h, s) {
+		const board = getBoard();
+		const near = board.nearest(toLocal(s.P), GRAB_R);
+		if (!near) { s.empty = true; return; }
+		const g = near.piece.group;
+		board.grab(g);
+		// offset = inverse(hand) × group, so the group stays exactly where it is in the hand
+		Hm.compose(s.P, s.Q, one);
+		Gm.compose(g.pos, g.quat, one).premultiply(root.matrixWorld);
+		s.grab = { g, offset: Hm.clone().invert().multiply(Gm) };
+		s.pf.reset();
+		s.lost = 0;
+	}
+	function endPinch(s) {
+		if (s.grab) { getBoard().release(s.grab.g); s.grab = null; }
+		s.empty = false;
+	}
+
+	function update(dt) {
+		t += dt;
+		const board = getBoard();
+		if (!board) return;
+		root.updateWorldMatrix(true, false);
+		rootInv.copy(root.matrixWorld).invert();
+		let hover = null;
+
+		hands.forEach((h, i) => {
+			const s = st[i];
+			s.valid = isValid(h);
+			dots[i].visible = s.valid;
+			if (!s.valid) {
+				if (s.grab && (s.lost += dt) > 0.3) endPinch(s), s.pinching = false;   // a moment of lost tracking is forgiven
+				if (!s.grab) { s.pinching = false; s.empty = false; }
+				return;
+			}
+			s.lost = 0;
+			pinchPoint(h, s.P);
+			palmFrame(h, handedness(h), tmp, s.Q);
+			const d = pinchDistance(h);
+			dots[i].position.copy(s.P);
+			if (!s.pinching && d < PINCH_ON) { s.pinching = true; startPinch(i, h, s); }
+			else if (s.pinching && d > PINCH_OFF) { s.pinching = false; endPinch(s); }
+			dots[i].material.color.setHex(s.pinching ? (s.grab ? 0x7dffa8 : 0xffd27a) : 0xffffff);
+			dots[i].material.opacity = s.pinching ? 0.9 : 0.5;
+			dots[i].scale.setScalar(s.pinching ? 0.7 : 1);
+
+			if (jointMeshes[i]) {
+				let k = 0;
+				for (const name in h.joints) {
+					const j = h.joints[name];
+					Hm.compose(j.position, tmpQ.identity(), tmp.setScalar(j.jointRadius || 0.006));
+					jointMeshes[i].setMatrixAt(k++, Hm);
+				}
+				jointMeshes[i].count = k; jointMeshes[i].instanceMatrix.needsUpdate = true; jointMeshes[i].visible = true;
+			}
+
+			if (s.grab) {
+				const P = new THREE.Vector3(), Q = new THREE.Quaternion();
+				s.pf.filter(s.P, s.Q, dt, P, Q);
+				Hm.compose(P, Q, one);
+				Gm.multiplyMatrices(Hm, s.grab.offset).premultiply(rootInv);
+				const pos = new THREE.Vector3(), quat = new THREE.Quaternion();
+				Gm.decompose(pos, quat, tmp);
+				board.hold(s.grab.g, pos, quat);
+			} else if (!s.pinching) {
+				const near = board.nearest(toLocal(s.P), GRAB_R);
+				if (near && !hover) hover = near.piece;
+				tap(h, s, board, d);
+			}
+		});
+
+		board.hover(hover);
+		tablecloth();
+	}
+
+	// a finger laid on a piece, twice
+	function tap(h, s, board, pinchD) {
+		if (pinchD < 0.03) return;                      // the other fingers are about to pinch, not tap
+		const tip = joint(h, 'index-finger-tip'), r = tip.jointRadius || 0.006;
+		const near = board.nearest(toLocal(tip.position), TAP_UP + r);
+		const gap = near ? near.dist - r : Infinity;
+		if (!s.touching && near && gap < TAP_DOWN) {
+			s.touching = true;
+			if (s.lastPiece === near.piece && t - s.lastT < TAP_WINDOW) {
+				const g = near.piece.group;
+				if (!g.motion) { board.flip(g); sound && sound.flip(); }
+				s.lastT = -9; s.lastPiece = null;
+			} else { s.lastPiece = near.piece; s.lastT = t; }
+		} else if (s.touching && !(near && gap < TAP_UP)) s.touching = false;
+	}
+
+	// both hands pinching into empty space: the board follows (shift + turn about the vertical)
+	function tablecloth() {
+		const both = st.length === 2 && st.every(s => s.valid && s.pinching && s.empty);
+		if (!both) { cloth = null; return; }
+		const a = st[0].P, b = st[1].P;
+		const mid = new THREE.Vector3().addVectors(a, b).multiplyScalar(0.5), yaw = Math.atan2(-(b.z - a.z), b.x - a.x);
+		if (!cloth) { cloth = { mid, yaw, pos: root.position.clone(), rot: root.rotation.y }; return; }
+		const dy = yaw - cloth.yaw;
+		const off = cloth.pos.clone().sub(cloth.mid).applyAxisAngle(new THREE.Vector3(0, 1, 0), dy);
+		root.position.set(mid.x + off.x, cloth.pos.y, mid.z + off.z);
+		root.rotation.y = cloth.rot + dy;
+	}
+
+	return {
+		update, state: st,
+		get clothing() { return !!cloth; },
+		dispose() { dots.forEach(d => scene.remove(d)); jointMeshes.forEach(m => scene.remove(m)); st.forEach(endPinch); },
+	};
+}

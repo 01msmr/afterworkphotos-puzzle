@@ -1,0 +1,79 @@
+// The table: in passthrough only a shadow catcher on the real table's height (what makes the
+// pieces look like they lie there); in 2D and in a virtual room, a quiet dark surface as well.
+import * as THREE from 'three';
+import { isValid, palmFrame } from 'puzzle/hands';
+
+function surfaceTexture() {
+	const c = document.createElement('canvas'); c.width = c.height = 1024;
+	const g = c.getContext('2d');
+	const r = g.createRadialGradient(512, 512, 40, 512, 512, 512);
+	r.addColorStop(0, '#34312d'); r.addColorStop(0.55, '#24221f'); r.addColorStop(1, '#0c0c0e');
+	g.fillStyle = r; g.fillRect(0, 0, 1024, 1024);
+	// a very fine grain, so the surface is not a flat colour
+	const d = g.getImageData(0, 0, 1024, 1024), px = d.data;
+	for (let i = 0; i < px.length; i += 4) { const n = (Math.random() - 0.5) * 7; px[i] += n; px[i + 1] += n; px[i + 2] += n; }
+	g.putImageData(d, 0, 0);
+	const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4;
+	return t;
+}
+
+export function createTable(root) {
+	const group = new THREE.Group();
+	const shadow = new THREE.Mesh(new THREE.PlaneGeometry(6, 6), new THREE.ShadowMaterial({ opacity: 0.38 }));
+	shadow.rotation.x = -Math.PI / 2; shadow.receiveShadow = true;
+	const surface = new THREE.Mesh(new THREE.CircleGeometry(1.9, 96), new THREE.MeshStandardMaterial({ map: surfaceTexture(), roughness: 0.92, metalness: 0 }));
+	surface.rotation.x = -Math.PI / 2; surface.position.y = -0.0006; surface.receiveShadow = true;
+	// the frame the finished picture will fill: a hairline, nothing more
+	const frame = new THREE.LineLoop(new THREE.BufferGeometry(), new THREE.LineBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.16 }));
+	frame.position.y = 0.0004;
+	group.add(surface, shadow, frame);
+	root.add(group);
+	return {
+		group,
+		setFrame(size) {
+			const h = size / 2 + 0.002, p = [];
+			for (const [x, z] of [[-h, -h], [h, -h], [h, h], [-h, h]]) p.push(x, 0, z);
+			frame.geometry.setAttribute('position', new THREE.Float32BufferAttribute(p, 3));
+		},
+		// passthrough: the real table is the surface
+		setPassthrough(on) { surface.visible = !on; },
+	};
+}
+
+// ---- calibration: a hand laid flat on the table ------------------------------------------------
+// Palm down, every joint within 1 cm in height, held still for 1 s → the table is the mean joint
+// height minus the joint radius. Its orientation is the way the fingers point.
+export const FLAT_RANGE = 0.01, HOLD_S = 1, STILL = 0.012;
+
+export function flatHand(h, handedness = 'right') {
+	if (!isValid(h)) return null;
+	let lo = Infinity, hi = -Infinity, sum = 0, r = 0, n = 0;
+	for (const k in h.joints) {
+		const j = h.joints[k], y = j.position.y;
+		lo = Math.min(lo, y); hi = Math.max(hi, y); sum += y; r += j.jointRadius || 0; n++;
+	}
+	const f = palmFrame(h, handedness);
+	if (hi - lo > FLAT_RANGE || f.normal.y > -0.8) return null;
+	return { y: sum / n - r / n, pos: f.pos.clone(), forward: f.forward };
+}
+
+// feed it every frame; `progress` runs 0 → 1, and `done` is called once with {x, y, z, yaw}
+export function createCalibrator({ hands, handedness, need = 1, done }) {
+	let t = 0, ref = null, progress = 0;
+	return {
+		get progress() { return progress; },
+		update(dt) {
+			const flats = hands.map((h, i) => flatHand(h, handedness(h, i))).filter(Boolean);
+			if (flats.length < need) { t = 0; ref = null; progress = 0; return; }
+			const c = flats.reduce((a, f) => a.add(f.pos), new THREE.Vector3()).divideScalar(flats.length);
+			if (!ref || c.distanceTo(ref) > STILL) { ref = c; t = 0; }
+			t += dt; progress = Math.min(1, t / HOLD_S);
+			if (t >= HOLD_S) {
+				const f = flats[0], fw = flats.reduce((a, q) => a.add(q.forward), new THREE.Vector3()).setY(0).normalize();
+				const y = flats.reduce((a, q) => a + q.y, 0) / flats.length;
+				t = 0; ref = null; progress = 0;
+				done({ x: c.x, y, z: c.z, yaw: Math.atan2(-fw.x, -fw.z) });
+			}
+		},
+	};
+}

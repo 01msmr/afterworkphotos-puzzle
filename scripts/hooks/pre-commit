@@ -1,0 +1,15 @@
+#!/bin/sh
+# Version of the puzzle's modules: MAJOR.MINOR.PATCH in V, index.html.
+# Whenever index.html or a module under res/puzzle/ is in the commit, the hook
+# counts PATCH up, so every module URL is new with every change (the server
+# sends no cache headers). MAJOR and MINOR are set by hand.
+# Installed with: git config core.hooksPath scripts/hooks
+# Portable sed (GNU and BSD): -i.bak, then delete the backup.
+if git diff --cached --name-only | grep -qE '^(index\.html|res/puzzle/.*\.js)$'; then
+	OLD=$(sed -n "s/.*const V = '\([0-9]*\.[0-9]*\.[0-9]*\)'.*/\1/p" index.html)
+	[ -n "$OLD" ] || { echo "puzzle: V is not MAJOR.MINOR.PATCH" >&2; exit 1; }
+	NEW="${OLD%.*}.$(( ${OLD##*.} + 1 ))"
+	sed -i.bak "s/const V = '$OLD';/const V = '$NEW';/" index.html && rm -f index.html.bak
+	git add index.html
+	echo "puzzle: $OLD -> $NEW"
+fi

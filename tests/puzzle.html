@@ -1,0 +1,451 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>puzzle — bench</title>
+<style>
+	body { font: 14px/1.5 ui-monospace, Menlo, monospace; background: #111; color: #ddd; padding: 16px; }
+	div.r { padding: 2px 0; } .ok b { color: #6c6; } .bad b { color: #f66; } .bad { color: #f99; }
+	#sum { margin: 10px 0; font-weight: bold; } iframe { position: absolute; left: -9999px; width: 1000px; height: 700px; }
+</style>
+</head>
+<body>
+<h3>afterworkphotos-puzzle — bench</h3>
+<div id="sum">running …</div>
+<div id="rows"></div>
+<iframe id="app"></iframe>
+<script type="module">
+// The same import map as index.html, built from its V and its module list — so the bench tests what is served.
+const html = await (await fetch('../index.html')).text();
+const V = /const V = '([\d.]+)'/.exec(html)[1];
+const modules = JSON.parse(/const modules = (\[.*?\]);/.exec(html)[1].replace(/'/g, '"'));
+const imports = { three: '/res/vendor/three.module.js' };
+for (const m of modules) imports[`puzzle/${m}`] = `/puzzle/res/puzzle/${m}.js?v=${V}`;
+const map = document.createElement('script'); map.type = 'importmap'; map.textContent = JSON.stringify({ imports });
+document.head.append(map);
+await new Promise(r => setTimeout(r, 0));
+
+const rows = document.getElementById('rows'); let fails = 0, count = 0;
+const results = window.__results = [];
+async function row(name, fn) {
+	count++;
+	let err = null, info = '';
+	try { info = (await fn()) || ''; } catch (e) { err = e; }
+	const d = document.createElement('div'); d.className = 'r ' + (err ? 'bad' : 'ok');
+	d.innerHTML = `<b>${err ? 'FAIL' : 'ok  '}</b> ${name}${info ? ' — ' + info : ''}${err ? ' — ' + (err.message || err) : ''}`;
+	rows.append(d); results.push({ name, ok: !err, err: err && String(err.message || err), info });
+	if (err) fails++;
+}
+const assert = (c, m) => { if (!c) throw new Error(m || 'assertion'); };
+const near = (a, b, e, m) => assert(Math.abs(a - b) <= e, `${m || ''} ${a} vs ${b} (±${e})`);
+
+const THREE = await import('three'); 
+const { cut, polygonArea, mulberry32 } = await import('puzzle/cut');
+const { Board, S } = await import('puzzle/board');
+const { T, pieceGeometry } = await import('puzzle/piece');
+const hands = await import('puzzle/hands');
+const tbl = await import('puzzle/table');
+const { analyze, suggest, SIZES, CUTS } = await import('puzzle/analyze');
+const data = await import('puzzle/data');
+const { saveGame, loadGame, clearGame } = await import('puzzle/save');
+
+const mkBoard = N => new Board(new THREE.Group(), { N, seed: 1234, material: new THREE.MeshBasicMaterial() });
+const home = (b, i) => { const h = b.pieces[i].home; return new THREE.Vector3(h.x, T / 2, -h.y); };
+const place = (b, i, pos, yawDeg = 0, down = false) => {
+	const g = b.pieces[i].group;
+	g.pos.copy(pos); g.quat.setFromAxisAngle(new THREE.Vector3(0, 1, 0), yawDeg * Math.PI / 180);
+	if (down) g.quat.multiply(new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(1, 0, 0), Math.PI));
+	b._apply(g);
+};
+
+// ---------------------------------------------------------------- boot
+await row('boot: the app loads, no errors, the start card is up', async () => {
+	const fr = document.getElementById('app'), errs = [];
+	fr.src = '../index.html?id=awp-2026-11-13-01';
+	await new Promise(r => fr.addEventListener('load', r, { once: true }));
+	fr.contentWindow.addEventListener('error', e => errs.push(e.message));
+	const t0 = performance.now();
+	while (!(fr.contentWindow.puzzle && fr.contentWindow.puzzle.ready) && performance.now() - t0 < 30000) await new Promise(r => setTimeout(r, 100));
+	assert(fr.contentWindow.puzzle && fr.contentWindow.puzzle.ready, 'not ready');
+	assert(!fr.contentDocument.getElementById('start').hidden, 'start card hidden');
+	assert(!errs.length, errs.join('; '));
+	const p = fr.contentWindow.puzzle;
+	p.startGame(8);
+	assert(p.board.pieces.length === 64 && p.board.groups.size === 64, 'game did not start');
+	return `${p.board.pieces.length} pieces`;
+});
+await row('every module is served, with ?v=' + V, async () => {
+	for (const m of modules) {
+		const r = await fetch(imports[`puzzle/${m}`]);
+		assert(r.ok, m + ' ' + r.status);
+		assert(/\?v=\d+\.\d+\.\d+$/.test(imports[`puzzle/${m}`]), m);
+	}
+	return modules.length + ' modules';
+});
+await row('data: videos are left out, ?id= is found, no id → the newest', async () => {
+	const photos = await data.loadPhotos();
+	assert(photos.every(p => !p.video));
+	assert(data.pickPhoto(photos, photos[3].id).id === photos[3].id);
+	const newest = data.pickPhoto(photos, null);
+	assert(photos.every(p => p.n <= newest.n));
+	assert(data.pickPhoto(photos, 'nonsense').id === newest.id);
+});
+
+// ---------------------------------------------------------------- the cut
+for (const N of SIZES) await row(`cut ${N}×${N} (${N * N} pieces): no gaps, no overlaps`, () => {
+	const c = cut(N, S, 99);
+	assert(c.pieces.length === N * N);
+	let area = 0;
+	for (const p of c.pieces) { const a = polygonArea(p.pts); assert(a < 0, 'piece ' + p.idx + ' is not clockwise'); area -= a; }
+	near(area, (N * S) ** 2, 1e-9, 'area sum');
+	// every shared edge is the same polyline seen from both sides
+	for (const p of c.pieces) for (const bi of p.nb) {
+		const q = c.pieces[bi];
+		const mine = new Set(p.pts.map(([x, y]) => `${Math.round((x + p.home.x) * 1e8)},${Math.round((y + p.home.y) * 1e8)}`));
+		const shared = q.pts.filter(([x, y]) => mine.has(`${Math.round((x + q.home.x) * 1e8)},${Math.round((y + q.home.y) * 1e8)}`)).length;
+		assert(shared >= 20, `pieces ${p.idx} and ${bi} share only ${shared} points`);
+	}
+	return `area ${(area * 1e4).toFixed(1)} cm²`;
+});
+await row('cut: random each game (other seed, other knobs), same seed, same cut', () => {
+	const a = cut(8, S, 1), b = cut(8, S, 2), a2 = cut(8, S, 1);
+	assert(JSON.stringify(a.pieces[9].pts) !== JSON.stringify(b.pieces[9].pts));
+	assert(JSON.stringify(a.pieces[9].pts) === JSON.stringify(a2.pieces[9].pts));
+});
+await row('piece: 2.2 mm thick, flat underneath, rounded only on top, one geometry, footprint = cut', () => {
+	const b = mkBoard(8), g = b.pieces[9].mesh.geometry, pos = g.attributes.position;
+	let lo = Infinity, hi = -Infinity;
+	for (let i = 0; i < pos.count; i++) { lo = Math.min(lo, pos.getY(i)); hi = Math.max(hi, pos.getY(i)); }
+	near(hi - lo, T, 1e-7, 'thickness'); near(lo, -T / 2, 1e-7, 'underside');
+	// the footprint at the bottom is the cut's polygon: no vertex lies outside the cell + knob reach
+	g.computeBoundingBox();
+	assert(g.boundingBox.max.x < S * 0.85 && g.boundingBox.min.x > -S * 0.85, 'footprint ' + g.boundingBox.max.x);
+	// face attribute: front, back and edge all exist
+	const f = new Set(g.attributes.face.array);
+	assert(f.has(0) && f.has(1) && f.has(2), 'faces ' + [...f]);
+	// no triangle faces down at the top, none up at the bottom
+	const n = g.attributes.normal;
+	for (let i = 0; i < pos.count; i++) { if (pos.getY(i) > T / 2 - 1e-7) assert(n.getY(i) > 0.5, 'top normal ' + n.getY(i)); if (pos.getY(i) < -T / 2 + 1e-7 && g.attributes.face.getX(i) === 1) assert(n.getY(i) < -0.99, 'bottom normal'); }
+	return `${pos.count / 3} triangles`;
+});
+await row('all pieces on their home spot → one group, picture continuous (won)', () => {
+	for (const N of SIZES) {
+		const b = mkBoard(N); let won = 0; b.onWin = () => won++;
+		b.gather();
+		assert(b.groups.size === 1, `${N}: ${b.groups.size} groups`);
+		assert(won === 1 && b.won);
+	}
+});
+
+// ---------------------------------------------------------------- snapping
+await row('snap: 7 mm clicks, 9 mm does not', () => {
+	for (const [mm, ok] of [[7, true], [9, false], [0, true]]) {
+		const b = mkBoard(8);
+		place(b, 0, home(b, 0)); place(b, 1, home(b, 1).add(new THREE.Vector3(mm / 1000, 0, 0)));
+		const j = b.trySnap(b.pieces[1].group);
+		assert((j.length > 0) === ok, `${mm} mm → ${j.length}`);
+	}
+});
+await row('snap: 5° clicks, 7° does not', () => {
+	for (const [deg, ok] of [[5, true], [7, false]]) {
+		const b = mkBoard(8);
+		place(b, 0, home(b, 0)); place(b, 1, home(b, 1), deg);
+		assert((b.trySnap(b.pieces[1].group).length > 0) === ok, deg + '°');
+	}
+});
+await row('snap: a piece face down never clicks, even on the spot', () => {
+	const b = mkBoard(8);
+	place(b, 0, home(b, 0)); place(b, 1, home(b, 1), 0, true);
+	assert(b.trySnap(b.pieces[1].group).length === 0);
+	place(b, 1, home(b, 1)); place(b, 0, home(b, 0), 0, true);
+	assert(b.trySnap(b.pieces[1].group).length === 0);
+});
+await row('snap: the dropped group is aligned exactly, and chains (one drop joins two groups)', () => {
+	const b = mkBoard(8);
+	place(b, 0, home(b, 0)); place(b, 2, home(b, 2));            // 0 and 2, with a gap at 1
+	b.trySnap(b.pieces[0].group); b.trySnap(b.pieces[2].group);
+	assert(b.groups.size === 64);
+	place(b, 1, home(b, 1).add(new THREE.Vector3(0.004, 0, -0.003)), 3);
+	const j = b.trySnap(b.pieces[1].group);
+	assert(j.length === 2, 'joins ' + j.length);
+	const g = b.pieces[1].group;
+	assert(b.pieces[0].group === g && b.pieces[2].group === g && g.pieces.length === 3);
+	const p = b.pose(b.pieces[1]).pos;
+	near(p.x, home(b, 1).x, 0.009); // within the neighbours' own tolerance, and neighbours are exact relative to each other
+	const d01 = b.pose(b.pieces[1]).pos.sub(b.pose(b.pieces[0]).pos), want = home(b, 1).sub(home(b, 0));
+	assert(d01.distanceTo(want) < 1e-6, 'relative placement exact');
+});
+await row('a held group does not click until it lands; a landing group does', () => {
+	const b = mkBoard(8);
+	place(b, 0, home(b, 0)); place(b, 1, home(b, 1));
+	b.grab(b.pieces[1].group);
+	assert(b.trySnap(b.pieces[1].group).length === 0, 'held');
+	b.release(b.pieces[1].group);
+	for (let i = 0; i < 90; i++) b.update(1 / 60);
+	assert(b.pieces[0].group === b.pieces[1].group, 'landed → joined');
+});
+
+// ---------------------------------------------------------------- dropping
+await row('drop: under 3 cm sinks flat, face-up stays up, face-down stays down; yaw kept', () => {
+	const b = mkBoard(8), g = b.pieces[5].group;
+	b.grab(g);
+	const q = new THREE.Quaternion().setFromEuler(new THREE.Euler(0.4, 1.0, -0.3));
+	b.hold(g, new THREE.Vector3(0.3, 0.02, 0.1), q);
+	b.release(g);
+	for (let i = 0; i < 60; i++) b.update(1 / 60);
+	assert(!g.motion); near(g.pos.y, T / 2, 1e-4, 'y'); assert(b.up(g) > 0.999, 'flat, up');
+	// face down
+	const h = b.pieces[6].group;
+	b.grab(h); b.hold(h, new THREE.Vector3(-0.3, 0.02, 0.1), new THREE.Quaternion().setFromEuler(new THREE.Euler(Math.PI - 0.3, 0.5, 0)));
+	b.release(h); for (let i = 0; i < 60; i++) b.update(1 / 60);
+	assert(b.up(h) < -0.999, 'flat, down'); near(h.pos.y, T / 2, 1e-4);
+});
+await row('drop: from 30 cm it falls slowly (not in 0.2 s, home in 2 s)', () => {
+	const b = mkBoard(8), g = b.pieces[5].group;
+	b.grab(g); b.hold(g, new THREE.Vector3(0.3, 0.3, 0.1), new THREE.Quaternion()); b.release(g);
+	for (let i = 0; i < 12; i++) b.update(1 / 60);
+	assert(g.pos.y > 0.2, 'still high after 0.2 s: ' + g.pos.y);
+	for (let i = 0; i < 120; i++) b.update(1 / 60);
+	near(g.pos.y, T / 2, 1e-4, 'landed');
+});
+await row('drop: a piece lands on the one under it, not through it', () => {
+	const b = mkBoard(8);
+	place(b, 3, new THREE.Vector3(0.5, T / 2, 0.5));
+	const g = b.pieces[4].group; b.grab(g); b.hold(g, new THREE.Vector3(0.5, 0.01, 0.5), new THREE.Quaternion()); b.release(g);
+	for (let i = 0; i < 60; i++) b.update(1 / 60);
+	assert(g.pos.y > T * 1.4, 'on top: ' + g.pos.y);
+});
+await row('drop: a tilted, held piece never goes through the table', () => {
+	const b = mkBoard(8), g = b.pieces[2].group;
+	b.grab(g); b.hold(g, new THREE.Vector3(0, -0.5, 0), new THREE.Quaternion().setFromEuler(new THREE.Euler(1.2, 0, 0)));
+	for (const p of g.pieces) assert(p.wpos.y >= T / 2 - 1e-9, 'under the table');
+});
+await row('flip: turns over about a horizontal axis, hops, lands flat; twice = back', () => {
+	const b = mkBoard(8), g = b.pieces[7].group; place(b, 7, new THREE.Vector3(0.4, T / 2, 0.2), 30);
+	b.flip(g); let max = 0;
+	for (let i = 0; i < 90; i++) { b.update(1 / 60); max = Math.max(max, g.pos.y); }
+	assert(max > 0.025 && max < 0.04, 'hop ' + max); assert(b.up(g) < -0.999, 'face down'); near(g.pos.y, T / 2, 1e-4);
+	b.flip(g); for (let i = 0; i < 90; i++) b.update(1 / 60);
+	assert(b.up(g) > 0.999, 'face up again');
+	near(g.pos.x, 0.4, 0.002); near(g.pos.z, 0.2, 0.002);
+});
+await row('scatter: ~a third face down, none inside the build area, deterministic per seed', () => {
+	const b = mkBoard(12); b.scatter();
+	const down = [...b.groups].filter(g => b.up(g) < 0).length / b.groups.size;
+	assert(down > 0.2 && down < 0.5, 'down share ' + down);
+	for (const g of b.groups) assert(!(Math.abs(g.pos.x) < b.size / 2 + 0.04 && Math.abs(g.pos.z) < b.size / 2 + 0.04), 'inside');
+	const c = mkBoard(12); c.scatter();
+	assert(b.pieces[7].group.pos.distanceTo(c.pieces[7].group.pos) < 1e-9);
+});
+
+// ---------------------------------------------------------------- hints, saving
+await row('hint: three of them, a loose piece that fits the biggest group; then none', () => {
+	const b = mkBoard(8); b.scatter();
+	place(b, 0, home(b, 0)); place(b, 1, home(b, 1)); b.trySnap(b.pieces[1].group);
+	const big = b.pieces[0].group;
+	for (let k = 0; k < 3; k++) {
+		const h = b.hint(); assert(h, 'hint ' + k);
+		assert(b.pieces[h.piece].group !== big && b.pieces[h.target].group === big);
+		assert(b.pieces[h.piece].nb.includes(h.target));
+	}
+	assert(b.hint() === null && b.hints === 0);
+});
+await row('save: a game written and read back is the same game (poses, groups, time, hints)', async () => {
+	const b = mkBoard(8); b.scatter();
+	place(b, 0, home(b, 0)); place(b, 1, home(b, 1)); b.trySnap(b.pieces[1].group);
+	b.time = 42.5; b.hints = 2;
+	await saveGame('bench-test', b.toSave());
+	const s = await loadGame('bench-test'); await clearGame('bench-test');
+	const c = new Board(new THREE.Group(), { N: 8, seed: s.seed, material: new THREE.MeshBasicMaterial() });
+	c.restore(s);
+	assert(c.groups.size === b.groups.size, 'groups');
+	for (let i = 0; i < 64; i++) {
+		const a = b.pose(b.pieces[i]), d = c.pose(c.pieces[i]);
+		assert(a.pos.distanceTo(d.pos) < 1e-5 && a.quat.angleTo(d.quat) < 1e-4, 'piece ' + i);
+		assert((b.pieces[i].group.pieces.length) === c.pieces[i].group.pieces.length, 'group size');
+	}
+	assert(c.time === 42.5 && c.hints === 2);
+	assert(await loadGame('bench-test') === undefined || (await loadGame('bench-test')) == null, 'cleared');
+});
+
+// ---------------------------------------------------------------- analysis
+await row('analyze: three reference photos get their size, the same every time (calm → 8, mid → 12, detailed → 16)', async () => {
+	const refs = [['awp-2014-10-31-01', 8], ['awp-2024-05-10-01', 12], ['awp-2016-07-01-01', 16]], out = [];
+	for (const [id, want] of refs) {
+		const bm = await data.fetchBitmap(data.photoUrls({ id }));
+		const a1 = analyze(bm), a2 = analyze(bm);
+		assert(a1.score === a2.score, 'deterministic');
+		assert(a1.edge >= 0 && a1.edge <= 1 && a1.quiet >= 0 && a1.quiet <= 1);
+		assert(suggest(a1) === want, `${id}: ${suggest(a1)}, wanted ${want} (score ${a1.score.toFixed(3)})`);
+		out.push(`${id.slice(4)} → ${want}`);
+		bm.close();
+	}
+	return out.join(' · ');
+});
+
+// ---------------------------------------------------------------- hands (made-up joints)
+function fakeHand(handed = 'right') {
+	const j = (x, y, z, r = 0.006) => ({ position: new THREE.Vector3(x, y, z), jointRadius: r });
+	const h = { visible: true, userData: { handedness: handed }, joints: {} };
+	h.set = ({ at = new THREE.Vector3(), gap = 0.05, tipY = null }) => {
+		// palm down, fingers away (−z), index side left for a right hand, flat at y = at.y
+		const s = handed === 'right' ? -1 : 1;
+		h.joints['wrist'] = j(at.x, at.y, at.z + 0.08);
+		h.joints['middle-finger-metacarpal'] = j(at.x, at.y, at.z);
+		h.joints['index-finger-metacarpal'] = j(at.x + s * 0.03, at.y, at.z);
+		h.joints['pinky-finger-metacarpal'] = j(at.x - s * 0.03, at.y, at.z);
+		const ty = tipY ?? at.y;
+		h.joints['index-finger-tip'] = j(at.x + s * 0.05, ty, at.z - 0.1, 0.005);
+		h.joints['thumb-tip'] = j(at.x + s * 0.05, ty, at.z - 0.1 + gap + 0.01, 0.005);   // centres 0.01 + gap apart
+	};
+	return h;
+}
+const mkHands = (board, hs) => {
+	const root = new THREE.Group(), scene = new THREE.Scene(), snd = { flip() {}, grab() {} };
+	return { root, scene, api: hands.createHands({ hands: hs, getBoard: () => board, root, scene, sound: snd }) };
+};
+const tip = h => h.joints['index-finger-tip'].position;
+
+await row('hands: pinch is a surface distance — closes < 0.3 cm, opens > 1.5 cm, holds in between', () => {
+	const h = fakeHand(); h.set({ gap: 0.002 });
+	near(hands.pinchDistance(h), 0.002, 1e-9, 'surface distance, radii subtracted');
+	const b = mkBoard(8); const { api } = mkHands(b, [h]);
+	const run = gap => { h.set({ gap, at: new THREE.Vector3(1, 0.3, 1) }); api.update(1 / 72); return api.state[0].pinching; };
+	assert(!run(0.03), '3 cm'); assert(!run(0.005), '0.5 cm is not yet closed');
+	assert(run(0.002), '0.2 cm closes'); assert(run(0.01), '1 cm stays closed'); assert(run(0.014), '1.4 cm stays closed');
+	assert(!run(0.016), '1.6 cm opens'); assert(!run(0.01), '1 cm stays open');
+});
+await row('hands: grabbing keeps the offset — the piece does not jump; it follows, and drops on release', () => {
+	const b = mkBoard(8); place(b, 5, new THREE.Vector3(0, T / 2, 0), 20);
+	const h = fakeHand(); const { api } = mkHands(b, [h]);
+	const g = b.pieces[5].group, p0 = g.pos.clone(), q0 = g.quat.clone();
+	// pinch point 1 cm beside the piece, a little above
+	const pinchAt = new THREE.Vector3(0.03, 0.012, 0.0);
+	// put the pinch point (mid of the two tips) at pinchAt + dx
+	const put = (dx, gap) => {
+		h.set({ at: new THREE.Vector3(0, 0.012, 0), gap });
+		const mid = tip(h).clone().add(h.joints['thumb-tip'].position).multiplyScalar(0.5);
+		const shift = new THREE.Vector3(pinchAt.x + dx, 0.012, pinchAt.z).sub(mid);
+		for (const k in h.joints) h.joints[k].position.add(shift);
+	};
+	put(0, 0.05); api.update(1 / 72);
+	put(0, 0.002); api.update(1 / 72);
+	assert(api.state[0].grab, 'grabbed');
+	assert(g.held);
+	near(g.pos.distanceTo(p0), 0, 1e-6, 'no jump (position)'); near(g.quat.angleTo(q0), 0, 1e-6, 'no jump (rotation)');
+	for (let i = 0; i < 90; i++) { put(0.2 * Math.min(1, i / 30), 0.002); api.update(1 / 72); }
+	assert(g.pos.x - p0.x > 0.17 && g.pos.x - p0.x < 0.2001, 'follows: ' + (g.pos.x - p0.x));
+	put(0.2, 0.03); api.update(1 / 72);
+	assert(!g.held && g.motion && g.motion.type === 'settle', 'released');
+});
+await row('hands: nothing within 2 cm → an empty pinch grabs nothing', () => {
+	const b = mkBoard(8); place(b, 5, new THREE.Vector3(0, T / 2, 0));
+	const h = fakeHand(); const { api } = mkHands(b, [h]);
+	h.set({ at: new THREE.Vector3(0.5, 0.05, 0.5), gap: 0.05 }); api.update(0.014);
+	h.set({ at: new THREE.Vector3(0.5, 0.05, 0.5), gap: 0.002 }); api.update(0.014);
+	assert(api.state[0].pinching && !api.state[0].grab && api.state[0].empty);
+});
+await row('hands: the nearest piece wins, a piece on top wins over one beneath', () => {
+	const b = mkBoard(8);
+	place(b, 1, new THREE.Vector3(0, T / 2, 0)); place(b, 2, new THREE.Vector3(0, T / 2 + T, 0));
+	assert(b.nearest(new THREE.Vector3(0, T * 2 + 0.002, 0)).piece.idx === 2);
+	assert(b.nearest(new THREE.Vector3(0.5, 0.5, 0.5), 0.02) === null);
+});
+await row('hands: two taps on one piece within 0.4 s turn it over; a slow second tap does not; a pinch never taps', () => {
+	const b = mkBoard(8); place(b, 5, new THREE.Vector3(0, T / 2, 0));
+	const h = fakeHand(); const { api } = mkHands(b, [h]);
+	const at = y => { h.set({ at: new THREE.Vector3(0, 0.08, 0), gap: 0.08 }); const dy = y - tip(h).y, dx = -tip(h).x, dz = -tip(h).z; for (const k in h.joints) h.joints[k].position.add(new THREE.Vector3(dx, dy, dz)); api.update(1 / 72); };
+	const touch = T + 0.005 + 0.001, away = T + 0.03;        // tip radius 5 mm
+	const g = b.pieces[5].group;
+	at(away); at(touch); for (let i = 0; i < 4; i++) at(away); at(touch);
+	assert(g.motion && g.motion.type === 'flip', 'flipped by the double tap');
+	for (let i = 0; i < 80; i++) b.update(1 / 60);
+	assert(b.up(g) < 0);
+	// slow
+	at(away); at(touch); for (let i = 0; i < 60; i++) at(away); at(touch);
+	assert(!g.motion, 'a slow second tap is just a tap');
+	// with the fingers closing in (a pinch coming), no tap
+	const h2 = fakeHand(); const m = mkHands(b, [h2]);
+	const pinchy = y => { h2.set({ at: new THREE.Vector3(0, 0.08, 0), gap: 0.02 }); const d = new THREE.Vector3(-tip(h2).x, y - tip(h2).y, -tip(h2).z); for (const k in h2.joints) h2.joints[k].position.add(d); m.api.update(1 / 72); };
+	pinchy(away); pinchy(touch); pinchy(away); pinchy(touch);
+	assert(!g.motion, 'no tap while the fingers are close');
+});
+await row('hands: a lost hand is forgiven for 0.3 s, then the piece is let go', () => {
+	const b = mkBoard(8); place(b, 5, new THREE.Vector3(0, T / 2, 0));
+	const h = fakeHand(); const { api } = mkHands(b, [h]);
+	h.set({ at: new THREE.Vector3(0, 0.012, 0), gap: 0.05 }); api.update(1 / 72);
+	const mid = () => tip(h).clone().add(h.joints['thumb-tip'].position).multiplyScalar(0.5);
+	h.set({ at: new THREE.Vector3(0, 0.01, 0), gap: 0.002 });
+	const sh = mid().multiplyScalar(-1).add(new THREE.Vector3(0, 0.008, 0)); for (const k in h.joints) h.joints[k].position.add(sh);
+	api.update(1 / 72); assert(api.state[0].grab, 'grabbed');
+	h.visible = false; for (let i = 0; i < 10; i++) api.update(1 / 72); assert(api.state[0].grab, 'still held after 0.14 s');
+	for (let i = 0; i < 20; i++) api.update(1 / 72); assert(!api.state[0].grab, 'let go');
+});
+await row('hands: both hands pinching into the empty move and turn the whole board', () => {
+	const b = mkBoard(8); const L = fakeHand('left'), R = fakeHand('right');
+	const { api, root } = mkHands(b, [L, R]);
+	const put = (h, x, z, gap) => { h.set({ at: new THREE.Vector3(x, 0.4, z), gap }); };
+	put(L, -0.2, 0, 0.05); put(R, 0.2, 0, 0.05); api.update(1 / 72);
+	put(L, -0.2, 0, 0.002); put(R, 0.2, 0, 0.002); api.update(1 / 72); api.update(1 / 72);
+	assert(api.clothing, 'cloth');
+	const p0 = root.position.clone();
+	put(L, -0.2, -0.3, 0.002); put(R, 0.2, -0.3, 0.002); api.update(1 / 72);
+	near(root.position.z - p0.z, -0.3, 1e-4, 'shift'); near(root.rotation.y, 0, 1e-4);
+	// the right hand moves forward, the left back: a turn
+	put(L, -0.2, -0.2, 0.002); put(R, 0.2, -0.4, 0.002); api.update(1 / 72);
+	assert(Math.abs(root.rotation.y) > 0.3, 'turned ' + root.rotation.y);
+});
+await row('hands: One-Euro — a still hand\'s noise is calmed, a fast move still arrives', () => {
+	const f = new hands.OneEuro(), rnd = mulberry32(5); let e1 = 0, e2 = 0, n = 0;
+	for (let i = 0; i < 300; i++) { const noise = (rnd() - 0.5) * 0.004, y = f.filter(noise, 1 / 72); if (i > 30) { e1 += noise * noise; e2 += y * y; n++; } }
+	assert(Math.sqrt(e2 / n) < Math.sqrt(e1 / n) * 0.6, 'noise not calmed');
+	const g = new hands.OneEuro(); let v = 0;
+	for (let i = 0; i < 12; i++) v = g.filter(i * 0.02, 1 / 72);           // 1.4 m/s
+	assert(v > 11 * 0.02 * 0.6, 'lags too much: ' + v);
+});
+await row('hands: the palm\'s normal points down for a flat right and left hand', () => {
+	for (const hd of ['right', 'left']) {
+		const h = fakeHand(hd); h.set({ at: new THREE.Vector3(0, 0.7, 0), gap: 0.05 });
+		assert(hands.palmFrame(h, hd).normal.y < -0.99, hd);
+		const up = fakeHand(hd); up.set({ at: new THREE.Vector3(0, 0.7, 0), gap: 0.05 });
+		for (const k in up.joints) up.joints[k].position.x *= -1;       // mirrored: palm up
+		assert(hands.palmFrame(up, hd).normal.y > 0.99, hd + ' up');
+	}
+});
+await row('table: a flat palm held still for 1 s sets the table (mean joint height − radius) and its direction', () => {
+	const h = fakeHand(); h.set({ at: new THREE.Vector3(0.3, 0.74, -0.5), gap: 0.05 });
+	let got = null; const cal = tbl.createCalibrator({ hands: [h], handedness: x => 'right', done: r => { got = r; } });
+	for (let i = 0; i < 60; i++) cal.update(1 / 72);
+	assert(!got, 'not before a second'); assert(cal.progress > 0.5);
+	for (let i = 0; i < 30; i++) cal.update(1 / 72);
+	assert(got, 'done');
+	near(got.y, 0.74 - 0.0058, 0.002, 'height'); near(got.x, 0.3, 1e-6); near(got.z, -0.5, 1e-6);
+	near(got.yaw, 0, 1e-3, 'fingers away = −z = yaw 0');
+});
+await row('table: not a flat hand (one joint 3 cm up), not a palm facing up, not a moving hand → no calibration', () => {
+	const run = (mut, claim = 'right') => {
+		const h = fakeHand('right'); h.set({ at: new THREE.Vector3(0, 0.74, 0), gap: 0.05 }); mut && mut(h);
+		let done = false; const cal = tbl.createCalibrator({ hands: [h], handedness: () => claim, done: () => { done = true; } });
+		for (let i = 0; i < 120; i++) { cal.update(1 / 72); }
+		return done;
+	};
+	assert(run(), 'control');
+	assert(!run(h => { h.joints['index-finger-tip'].position.y += 0.03; }), 'bent');
+	assert(!run(null, 'left'), 'palm up (a right hand read as a left one faces up)');
+	const h = fakeHand(); let done = false; const cal = tbl.createCalibrator({ hands: [h], handedness: () => 'right', done: () => { done = true; } });
+	for (let i = 0; i < 120; i++) { h.set({ at: new THREE.Vector3(i * 0.004, 0.74, 0), gap: 0.05 }); cal.update(1 / 72); }
+	assert(!done, 'moving');
+});
+await row('table: calibrating once more needs both hands', () => {
+	const a = fakeHand(), c = fakeHand('left'); a.set({ at: new THREE.Vector3(-0.2, 0.74, 0) }); c.set({ at: new THREE.Vector3(0.2, 0.74, 0) });
+	let n = 0; const cal = tbl.createCalibrator({ hands: [a, c], handedness: h => h.userData.handedness, need: 2, done: () => n++ });
+	c.visible = false; for (let i = 0; i < 100; i++) cal.update(1 / 72); assert(n === 0, 'one hand');
+	c.visible = true; for (let i = 0; i < 100; i++) cal.update(1 / 72); assert(n === 1, 'two hands');
+});
+
+document.getElementById('sum').textContent = fails ? `${fails} of ${count} FAILED` : `all ${count} ok`;
+document.getElementById('sum').style.color = fails ? '#f66' : '#6c6';
+window.__done = true;
+</script>
+</body>
+</html>

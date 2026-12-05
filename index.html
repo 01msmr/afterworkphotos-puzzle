@@ -1,0 +1,109 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+	<meta charset="utf-8">
+	<meta name="viewport" content="width=device-width, initial-scale=1, user-scalable=no, viewport-fit=cover">
+	<meta name="color-scheme" content="dark">
+	<meta name="theme-color" content="#0c0c0e">
+	<title>afterworkphotos — puzzle</title>
+	<link rel="apple-touch-icon" href="/apple-touch-icon.png">
+	<style>
+		:root { --ink: #f4efe6; --mute: #a39d92; --glass: rgba(24, 23, 22, .62); --line: rgba(255, 255, 255, .12); --accent: #ffd27a; }
+		* { box-sizing: border-box; margin: 0; }
+		html, body { height: 100%; background: #0c0c0e; color: var(--ink); font: 15px/1.45 -apple-system, BlinkMacSystemFont, "Segoe UI", system-ui, sans-serif; overflow: hidden; -webkit-font-smoothing: antialiased; }
+		#stage { position: fixed; inset: 0; }
+		#stage canvas { width: 100%; height: 100%; display: block; }
+		[hidden] { display: none !important; }
+		button { font: inherit; color: inherit; background: none; border: 0; cursor: pointer; }
+		.glass { background: var(--glass); backdrop-filter: blur(18px) saturate(1.3); -webkit-backdrop-filter: blur(18px) saturate(1.3); border: 1px solid var(--line); box-shadow: 0 18px 50px rgba(0, 0, 0, .45); }
+
+		#start { position: fixed; inset: 0; display: grid; place-items: center; padding: 20px; background: radial-gradient(ellipse at 50% 40%, rgba(12, 12, 14, .35), rgba(12, 12, 14, .88)); transition: opacity .5s; }
+		#start.gone { opacity: 0; pointer-events: none; }
+		.card { width: min(440px, 100%); border-radius: 28px; padding: 18px; display: grid; gap: 16px; }
+		#thumb { width: 100%; aspect-ratio: 1; border-radius: 18px; display: block; background: #1a1918; box-shadow: 0 8px 30px rgba(0, 0, 0, .5); }
+		.eyebrow { font-size: 11px; letter-spacing: .18em; text-transform: uppercase; color: var(--mute); }
+		h1 { font-size: 26px; font-weight: 650; letter-spacing: -.01em; }
+		.sub { color: var(--mute); margin-top: 2px; }
+		#sizes { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+		#sizes button { padding: 12px 6px 10px; border-radius: 16px; border: 1px solid var(--line); background: rgba(255, 255, 255, .04); transition: .2s; position: relative; }
+		#sizes button b { display: block; font-size: 24px; font-weight: 650; }
+		#sizes button small { color: var(--mute); font-size: 12px; }
+		#sizes button[aria-checked=true] { background: rgba(255, 210, 122, .14); border-color: var(--accent); }
+		#sizes button i { position: absolute; top: -9px; left: 50%; transform: translateX(-50%); font-style: normal; font-size: 10px; letter-spacing: .1em; text-transform: uppercase; background: var(--accent); color: #231a08; padding: 2px 8px; border-radius: 9px; white-space: nowrap; }
+		.go { display: grid; gap: 8px; }
+		.primary { padding: 14px; border-radius: 16px; background: var(--ink); color: #161513; font-weight: 650; font-size: 16px; transition: transform .15s; }
+		.primary:active { transform: scale(.98); }
+		.ghost { padding: 12px; border-radius: 16px; border: 1px solid var(--line); }
+		.note { color: var(--mute); font-size: 12.5px; text-align: center; }
+
+		#hud { position: fixed; left: 0; right: 0; top: 0; padding: max(12px, env(safe-area-inset-top)) 14px 0; display: flex; justify-content: space-between; align-items: flex-start; pointer-events: none; }
+		#hud > * { pointer-events: auto; }
+		.pill { border-radius: 999px; padding: 9px 16px; display: flex; gap: 10px; align-items: center; font-variant-numeric: tabular-nums; }
+		.pill button { padding: 2px 4px; color: var(--mute); transition: color .2s; }
+		.pill button:hover { color: var(--ink); }
+		.pill button:disabled { opacity: .35; cursor: default; }
+		#bar { height: 3px; position: fixed; left: 0; top: 0; background: linear-gradient(90deg, #ffd27a, #ffb347); width: 0; transition: width .4s; }
+		#xr { position: fixed; right: 14px; bottom: max(14px, env(safe-area-inset-bottom)); padding: 12px 20px; border-radius: 999px; font-weight: 600; }
+		#help { position: fixed; left: 14px; bottom: max(14px, env(safe-area-inset-bottom)); color: var(--mute); font-size: 12.5px; max-width: 60vw; opacity: .8; }
+
+		#done { position: fixed; left: 50%; bottom: max(28px, env(safe-area-inset-bottom)); transform: translate(-50%, 30px); opacity: 0; transition: .8s cubic-bezier(.2, .8, .2, 1); border-radius: 26px; padding: 20px 26px; text-align: center; width: min(460px, calc(100% - 28px)); pointer-events: none; }
+		#done.on { transform: translate(-50%, 0); opacity: 1; pointer-events: auto; }
+		#done h2 { font-size: 28px; font-weight: 650; letter-spacing: -.01em; }
+		#done p { color: var(--mute); margin-top: 4px; }
+		#done .meta { margin-top: 10px; font-size: 13px; letter-spacing: .06em; color: var(--accent); }
+		#done button { margin-top: 14px; }
+		#msg { position: fixed; inset: 0; display: grid; place-items: center; color: var(--mute); text-align: center; padding: 24px; }
+	</style>
+</head>
+<body>
+	<main id="stage"></main>
+	<div id="bar"></div>
+
+	<section id="start" hidden>
+		<div class="card glass">
+			<canvas id="thumb" width="800" height="800"></canvas>
+			<div>
+				<div class="eyebrow">Puzzle des Tages</div>
+				<h1>Ein Foto, in Teile zerlegt</h1>
+				<p class="sub">Ort und Titel verraten wir erst, wenn es gelöst ist.</p>
+			</div>
+			<div id="sizes" role="radiogroup" aria-label="Größe"></div>
+			<div class="go">
+				<button class="primary" id="play">Puzzle starten</button>
+				<button class="ghost" id="resume" hidden>Weiterspielen</button>
+			</div>
+			<p class="note" id="note">Am Tisch, in der Quest mit Handtracking — oder hier mit Maus und Finger.</p>
+		</div>
+	</section>
+
+	<header id="hud" hidden>
+		<div class="pill glass"><span id="time">0:00</span><span style="opacity:.3">·</span><span id="count">0 / 0</span></div>
+		<div class="pill glass">
+			<button id="hint" title="Hinweis (H)">Hinweis <span id="hints">3</span></button>
+			<button id="again" title="Neu mischen">Neu mischen</button>
+			<button id="menu" title="Größe wählen">Größe</button>
+		</div>
+	</header>
+	<button id="xr" class="glass" hidden>In XR starten</button>
+	<p id="help" hidden>Ziehen: Teil bewegen · Mausrad / zwei Finger: drehen · Rechtsklick / langer Druck: umdrehen</p>
+	<aside id="done" class="glass">
+		<div class="eyebrow">Gelöst</div>
+		<h2 id="d-title"></h2>
+		<p id="d-desc"></p>
+		<div class="meta" id="d-meta"></div>
+		<button class="primary" id="d-again" style="padding:12px 22px">Nochmal</button>
+	</aside>
+
+	<script>
+		const V = '0.1.1';
+		const modules = ['analyze', 'board', 'cut', 'data', 'hands', 'input2d', 'piece', 'save', 'sound', 'stage', 'table', 'win', 'xr'];
+		const imports = { three: '/res/vendor/three.module.js', puzzle: `/puzzle/res/puzzle/main.js?v=${V}` };
+		for (const m of modules) imports[`puzzle/${m}`] = `/puzzle/res/puzzle/${m}.js?v=${V}`;
+		const map = document.createElement('script');
+		map.type = 'importmap';
+		map.textContent = JSON.stringify({ imports });
+		document.currentScript.after(map);
+	</script>
+	<script type="module">import 'puzzle';</script>
+</body>
+</html>

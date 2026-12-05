@@ -1,0 +1,60 @@
+# How it works
+
+Status: phases 0–4 of `PLAN.md` are built and pass the bench; the hand code has only been driven with made-up joints, **never on a Quest**. Phases 5–7 (box, menu, win animation, polish) are open; `win.js` only does the light wave and the title.
+
+## Decisions that differ from the first plan (2026-12-05)
+
+| Plan | Built | Why |
+|---|---|---|
+| 7 / 10 / 14 → 49 / 100 / 196 pieces | **8 / 12 / 16 → 64 / 144 / 256** | Uli's choice. Pieces are a fixed **5.0 cm** → 40 / 60 / 80 cm (the plan had ≈ 5.7). |
+| all pieces face up at the start | **35 % face down** | A heap with some backs up is what a puzzle is, and it gives flipping a reason. `FLIPPED_SHARE` in `board.js`. |
+| One-Euro `beta 0.5` | **`beta 8`** | In metres, 0.5 raises the cutoff by 0.25 Hz at 0.5 m/s — a fast hand would lag. Starting value, tune in the headset (`FILTER`, `hands.js`). |
+
+## Files (`res/puzzle/`)
+
+- **`data.js`** — `photos.json` (videos dropped), `?id=` or the newest photo, `fetchBitmap`, `bitmapTexture`.
+- **`cut.js`** — pure numbers. N×N grid; every inner edge is drawn once (three cubic Béziers, after Draradech's jigsaw generator: neck, head, shoulders, a few % of jitter, knob up or down) and walked by both neighbours, one reversed — so they fit whatever the random. A piece is a clockwise polyline around its cell's centre. `mulberry32(seed)`: the cut is new every game, the seed lives only in the save.
+- **`piece.js`** — `ExtrudeGeometry` with `bevelOffset = −bevelSize` (the footprint is the cut exactly), depth 1.0 mm + 1.2 mm rounded top = **2.2 mm**. The bottom bevel is *removed* and a flat full-outline cap added (fewer triangles than clamping z). Normals smoothed across facets under 40°, hard at corners. Attributes: `face` (0 front, 1 back, 2 edge), `ppos` (puzzle-plane metres, for the back's pattern). **One `MeshStandardMaterial`**, `onBeforeCompile` picks photo / back / edge per fragment *without branching* (derivatives!): the back is the AWP icon tiled at 2.4 cm, turned 45°, as a faint tone on blue-grey board; the edge is cardboard grey with grain. A tileable fibre normal map is generated at load (`cardboardNormal`) — no file.
+- **`board.js`** — pieces and **groups**. A group has one pose (`pos`, `quat`, board frame) and each piece an offset `rel`; a piece's pose is group × rel. Moving, dropping, flipping, merging all act on groups.
+  - **Snapping** (`trySnap`, runs when a group *lands*, not while held): for a neighbour `b` outside the group, `a`'s pose must be within **8 mm** and **6°** of "b's pose × (home_a − home_b)", both face up (`up > 0.9`). The dropped group is aligned onto `b`'s; further neighbours are then aligned *onto the merged group* (so a big assembly is not nudged by a small drop). One group = won.
+  - **Dropping** (`release` → `settle`): under 3 cm above rest it sinks flat in ~0.15 s (yaw kept; face up/down by the tilt); higher it falls slowly (terminal 0.35 m/s) while levelling out. Rest height = the table, or the top of whatever lies under it within 4 cm (a simple stack, no physics engine). Held groups are clamped so no tilted corner enters the table.
+  - **Flip** (`flip`): the group hops 3 cm and turns 180° about its horizontal x axis through its centroid in 0.5 s, then settles.
+  - **Picking** (`nearest`): distance from a point to a piece's box in its own frame; the topmost wins a tie.
+  - **Glows**: a pool of additive copies of a piece's geometry — hover, snap flash, hint pulse (piece + its target place). **Hints**: 3; a loose piece next to the biggest group.
+  - `toSave` / `restore`: each piece's pose and group id.
+- **`input2d.js`** — pointer events. A drag starts after 5 px; the wheel (or `R`, two fingers) turns about the pointer; right click or a 480 ms press turns over; `H` hint; `G` (with `?debug`) gathers.
+- **`stage.js`**, **`table.js`** — renderer, a small procedural studio as the environment map, hemisphere + one shadow-casting sun, all as children of `root`. The table is a shadow catcher; in 2D and in a virtual room a dark surface and a hairline frame of the finished size are added. Passthrough hides the surface. Also the **calibration** (below).
+- **`hands.js`** — see below. **`xr.js`** — the session. **`save.js`** — IndexedDB `awp-puzzle`, one entry per photo id, written 400 ms after every drop/snap, deleted when solved. **`sound.js`** — synthesised clicks (grab, drop, flip, snap, hint, win). **`analyze.js`** — the size suggestion. **`win.js`** — light wave from the last seam, the title card.
+
+## Hands
+
+- **Pinch** is the distance between the *surfaces* of thumb and index tip (centres minus both radii — touching tips are ≈ 1.5 cm apart by centre). Closes below **0.3 cm**, opens above **1.5 cm**, holds between.
+- **Grab:** the nearest piece within **2 cm** of the pinch point (the midpoint of the tips); its whole group. The offset `inverse(hand) × group` is kept, so nothing jumps. The pose goes through a One-Euro filter (3 position + 4 quaternion components, one hemisphere). The palm frame (x across, y out of the palm, z along the fingers) comes from wrist + index/pinky/middle metacarpals.
+- **Lost tracking** is forgiven for 0.3 s, then the piece is let go.
+- **Double tap:** the index tip's surface within 3 mm of a piece, away again beyond 12 mm, and again within 0.4 s → flip. Not while thumb and index are within 3 cm (a pinch is coming).
+- **Tablecloth:** both hands pinching into empty space → the root follows their midpoint and turns about the vertical with the line between them.
+- Feedback without haptics: hover glow, a dot at each pinch point (white → amber → green when holding), grab/drop/snap sounds. In a virtual room (no real hands) the joints are drawn as spheres.
+
+## Calibration (`table.js`, `xr.js`)
+
+Palm down (normal·up < −0.8), every one of the 25 joints within **1 cm** in height, the palm still (≤ 1.2 cm drift) for **1 s** → table height = mean joint height − mean joint radius; the board's origin goes to the palm, its −z (the picture's top) to the fingers' direction. A ring around the hand shows progress. The board stays hidden until then. Afterwards, **both** hands flat for a second lay the table again. Palm normal sign depends on handedness (see below).
+
+## XR session
+
+`immersive-ar` with `hand-tracking` required, `local-floor` optional; if refused, `immersive-vr` and a virtual room. Framebuffer scale 1.3, foveation 0.3 (AWP's findings). 2D overlay is hidden while presenting.
+
+## To verify in the headset
+
+1. **Palm chirality** (`palmFrame`): the normal's sign for left vs right hand is derived from geometry, tested with made-up hands, not with a Quest. If the calibration never starts, or starts with the palm up, flip `sign` there.
+2. Whether **0.3 cm** surface distance is reliably reached; else raise `PINCH_ON`.
+3. Filter feel (`FILTER`): lag when moving fast vs. jitter when holding still.
+4. Cost of 256 meshes + a 2048 shadow map on the Quest (draw calls ≈ 2 × pieces); if too heavy: shadow map 1024, or no shadows from pieces on pieces.
+5. Does three's `renderer.xr.getHand()` deliver `joints` in world space with the hands at scene level (assumed).
+
+## The bench (`tests/puzzle.html`)
+
+Boot, modules served with `?v=`, data picking, cut (area, shared edges, determinism), piece geometry, all-home = won, snap tolerances (7/9 mm, 5/7°, face down never), chained snapping, held vs landed, dropping (flat, slow fall, stacking, table clamp), flip, scatter, hints, save round-trip, size suggestion for three reference photos, hands (pinch hysteresis, grab offset, empty pinch, nearest/topmost, double tap, lost tracking, tablecloth, One-Euro, palm normal), calibration (flat / bent / palm up / moving / two hands). Add a line with every behaviour change.
+
+## Size suggestion
+
+128 px grey; mean Sobel magnitude (`edge`) and the share of 8 px tiles with σ < 6 grey levels (`quiet`); `score = edge × (1 − quiet)`. Thresholds = thirds of the 438 photos on 2026-12-05: below 0.077 → 8, below 0.137 → 12, else 16.
