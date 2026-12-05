@@ -66,7 +66,7 @@ afterworkphotos-puzzle/
 |---|---|
 | Pfad | `/puzzle/`, Einstieg `/puzzle/?id=<awp-id>`; ohne `id` → **Tagesfoto** (neuestes Foto in `photos.json`) |
 | Auflösungen | **8×8 / 12×12 / 16×16 = 64 / 144 / 256** (Uli, 2026-12-05; ersetzt 49/100/196). Quadratische Teile. |
-| Größe | Teile immer **5,0 cm** → 40 / 60 / **80 cm** Kantenlänge (max. 80 × 80 cm) |
+| Größe | Teile immer **2,5 cm** → 20 / 30 / **40 cm** Kantenlänge (Uli, 2026-12-05) |
 | Vorschlag | eine der drei Stufen wird vorgewählt, aus Bildanalyse (s. Phase 2) |
 | Zuschnitt | **bei jedem Spiel neu zufällig** (Seed nur im Spielstand, nicht teilbar) |
 | Teil | Dicke 2,2 mm, **Fase oben 1,2 mm Radius**, Unterseite flach |
@@ -109,7 +109,7 @@ Jede Phase endet mit grünem Prüfstand (`tests/puzzle.html`) und einem Eintrag 
 
 ### Phase 2 — Einrasten, Gruppen, Gewinnen, Speichern
 - Jedes Teil kennt seine Zielposition im Puzzle-Koordinatensystem. Gruppe = Menge von Teilen mit gemeinsamer Transformation.
-- Beim Loslassen von Gruppe G: für jedes Nachbarpaar (a ∈ G, b ∉ G) prüfen — beide Bildseite oben, Winkelabweichung < 6°, Lage von a in b's Koordinaten weicht < 8 mm vom Soll ab → G auf b's Gruppe ausrichten und verschmelzen. Klick-Sound + kurzes Aufleuchten der Naht.
+- Beim Loslassen von Gruppe G: für jedes Nachbarpaar (a ∈ G, b ∉ G) prüfen — beide Bildseite oben, Winkelabweichung < 3°, Lage von a in b's Koordinaten weicht < 4 mm vom Soll ab → G auf b's Gruppe ausrichten und verschmelzen. Klick-Sound + kurzes Aufleuchten der Naht.
 - Gewonnen: genau eine Gruppe.
 - `analyze.js`: Foto auf 128 px Canvas; Kantendichte (Sobel-Mittelwert) und Anteil „ruhiger“ Kacheln (Farbvarianz pro Kachel unter Schwelle). Viel Detail + wenig ruhige Flächen → 196, mittel → 100, sonst → 49. Schwellen am Bestand kalibrieren (Skript über alle Fotos, Verteilung ansehen, etwa Drittel-Aufteilung).
 - 2D-Overlay: drei Knöpfe, Vorschlag vorgewählt, Timer.
@@ -157,7 +157,7 @@ Karton-Normalmap, Kantenfarbe, Mini-Zufallsabweichung pro Teil (±0,1 mm Höhe, 
 Wie AWPs `tests/*.html`: eine Liste von Zeilen, alle „ok“ vor jedem Push; bei jeder Verhaltensänderung eine Zeile ergänzen. Mindestens:
 - Boot ohne Fehler, alle Module mit `?v=` ausgeliefert
 - Zuschnitt 49/100/196: Teile an Zielposition → lückenlos (Flächensumme = Puzzlefläche, keine Überschneidung)
-- Einrasten: Toleranzgrenzen (7 mm rastet, 9 mm nicht; 5° rastet, 7° nicht), Rückseite oben rastet nie
+- Einrasten: Toleranzgrenzen (3 mm rastet, 5 mm nicht; 2° rastet, 4° nicht), Rückseite oben rastet nie
 - Gewonnen-Erkennung, Spielstand speichern/laden
 - Analyse: Vorschlag für drei Referenzfotos stabil
 - Hände (IWER, synthetische Gelenke): Pinch-Hysterese, Doppeltipp, Greifversatz, Tischkalibrierung

@@ -5,9 +5,9 @@ import * as THREE from 'three';
 import { cut, mulberry32 } from 'puzzle/cut';
 import { pieceGeometry, T } from 'puzzle/piece';
 
-export const S = 0.05;                 // a piece's edge: 5 cm, whatever the grid
-export const SNAP_MM = 8, SNAP_DEG = 6; // where a piece clicks home
-const FLIPPED_SHARE = 0.35;             // loose pieces that start face down
+export const S = 0.025;                // a piece's edge: 2.5 cm, whatever the grid
+export const SNAP_MM = 4, SNAP_DEG = 3; // where a piece clicks home
+const FLIPPED_SHARE = 0;                // loose pieces that start face down (all face up)
 const UP = new THREE.Vector3(0, 1, 0);
 
 const _m = new THREE.Matrix4(), _m2 = new THREE.Matrix4(), _v = new THREE.Vector3(), _q = new THREE.Quaternion(), _s = new THREE.Vector3(1, 1, 1);
@@ -66,7 +66,7 @@ export class Board {
 	// ---- laying out ---------------------------------------------------------------------
 	scatter() {
 		const rnd = mulberry32(this.seed ^ 0x5bd1e995);
-		const hx = this.size / 2 + 0.42, hz = this.size / 2 + 0.32, hole = this.size / 2 + 0.05, minD = 0.04;
+		const hx = this.size / 2 + 0.24, hz = this.size / 2 + 0.18, hole = this.size / 2 + 0.03, minD = 0.021;
 		const placed = [];
 		for (const g of this.groups) {
 			let x = 0, z = 0;
@@ -149,7 +149,7 @@ export class Board {
 		const mine = new Set(g.pieces);
 		for (const p of g.pieces) for (const q of this.pieces) {
 			if (mine.has(q) || q.group.held) continue;
-			if (Math.hypot(q.wpos.x - p.wpos.x, q.wpos.z - p.wpos.z) < 0.04) top = Math.max(top, q.wpos.y + T);
+			if (Math.hypot(q.wpos.x - p.wpos.x, q.wpos.z - p.wpos.z) < S * 0.8) top = Math.max(top, q.wpos.y + T);
 		}
 		return top; // flat, every member of a group shares the origin's height
 	}

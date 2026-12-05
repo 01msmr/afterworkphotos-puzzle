@@ -6,8 +6,9 @@ Status: phases 0–4 of `PLAN.md` are built and pass the bench; the hand code ha
 
 | Plan | Built | Why |
 |---|---|---|
-| 7 / 10 / 14 → 49 / 100 / 196 pieces | **8 / 12 / 16 → 64 / 144 / 256** | Uli's choice. Pieces are a fixed **5.0 cm** → 40 / 60 / 80 cm (the plan had ≈ 5.7). |
-| all pieces face up at the start | **35 % face down** | A heap with some backs up is what a puzzle is, and it gives flipping a reason. `FLIPPED_SHARE` in `board.js`. |
+| 7 / 10 / 14 → 49 / 100 / 196 pieces | **8 / 12 / 16 → 64 / 144 / 256** | Uli's choice. Pieces are a fixed **2.5 cm** (`S`, `board.js`) → 20 / 30 / 40 cm. |
+| snap 8 mm / 6° | **4 mm / 3°** | Uli's choice (`SNAP_MM`, `SNAP_DEG`). |
+| — | all pieces start face up | Uli's choice (`FLIPPED_SHARE = 0`); flipping (double tap, right click) stays. |
 | One-Euro `beta 0.5` | **`beta 8`** | In metres, 0.5 raises the cutoff by 0.25 Hz at 0.5 m/s — a fast hand would lag. Starting value, tune in the headset (`FILTER`, `hands.js`). |
 
 ## Files (`res/puzzle/`)
@@ -16,7 +17,7 @@ Status: phases 0–4 of `PLAN.md` are built and pass the bench; the hand code ha
 - **`cut.js`** — pure numbers. N×N grid; every inner edge is drawn once (three cubic Béziers, after Draradech's jigsaw generator: neck, head, shoulders, a few % of jitter, knob up or down) and walked by both neighbours, one reversed — so they fit whatever the random. A piece is a clockwise polyline around its cell's centre. `mulberry32(seed)`: the cut is new every game, the seed lives only in the save.
 - **`piece.js`** — `ExtrudeGeometry` with `bevelOffset = −bevelSize` (the footprint is the cut exactly), depth 1.0 mm + 1.2 mm rounded top = **2.2 mm**. The bottom bevel is *removed* and a flat full-outline cap added (fewer triangles than clamping z). Normals smoothed across facets under 40°, hard at corners. Attributes: `face` (0 front, 1 back, 2 edge), `ppos` (puzzle-plane metres, for the back's pattern). **One `MeshStandardMaterial`**, `onBeforeCompile` picks photo / back / edge per fragment *without branching* (derivatives!): the back is the AWP icon tiled at 2.4 cm, turned 45°, as a faint tone on blue-grey board; the edge is cardboard grey with grain. A tileable fibre normal map is generated at load (`cardboardNormal`) — no file.
 - **`board.js`** — pieces and **groups**. A group has one pose (`pos`, `quat`, board frame) and each piece an offset `rel`; a piece's pose is group × rel. Moving, dropping, flipping, merging all act on groups.
-  - **Snapping** (`trySnap`, runs when a group *lands*, not while held): for a neighbour `b` outside the group, `a`'s pose must be within **8 mm** and **6°** of "b's pose × (home_a − home_b)", both face up (`up > 0.9`). The dropped group is aligned onto `b`'s; further neighbours are then aligned *onto the merged group* (so a big assembly is not nudged by a small drop). One group = won.
+  - **Snapping** (`trySnap`, runs when a group *lands*, not while held): for a neighbour `b` outside the group, `a`'s pose must be within **4 mm** and **3°** of "b's pose × (home_a − home_b)", both face up (`up > 0.9`). The dropped group is aligned onto `b`'s; further neighbours are then aligned *onto the merged group* (so a big assembly is not nudged by a small drop). One group = won.
   - **Dropping** (`release` → `settle`): under 3 cm above rest it sinks flat in ~0.15 s (yaw kept; face up/down by the tilt); higher it falls slowly (terminal 0.35 m/s) while levelling out. Rest height = the table, or the top of whatever lies under it within 4 cm (a simple stack, no physics engine). Held groups are clamped so no tilted corner enters the table.
   - **Flip** (`flip`): the group hops 3 cm and turns 180° about its horizontal x axis through its centroid in 0.5 s, then settles.
   - **Picking** (`nearest`): distance from a point to a piece's box in its own frame; the topmost wins a tie.

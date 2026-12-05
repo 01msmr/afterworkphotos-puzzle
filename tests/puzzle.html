@@ -138,16 +138,16 @@ await row('all pieces on their home spot → one group, picture continuous (won)
 });
 
 // ---------------------------------------------------------------- snapping
-await row('snap: 7 mm clicks, 9 mm does not', () => {
-	for (const [mm, ok] of [[7, true], [9, false], [0, true]]) {
+await row('snap: 3 mm clicks, 5 mm does not', () => {
+	for (const [mm, ok] of [[3, true], [5, false], [0, true]]) {
 		const b = mkBoard(8);
 		place(b, 0, home(b, 0)); place(b, 1, home(b, 1).add(new THREE.Vector3(mm / 1000, 0, 0)));
 		const j = b.trySnap(b.pieces[1].group);
 		assert((j.length > 0) === ok, `${mm} mm → ${j.length}`);
 	}
 });
-await row('snap: 5° clicks, 7° does not', () => {
-	for (const [deg, ok] of [[5, true], [7, false]]) {
+await row('snap: 2° clicks, 4° does not', () => {
+	for (const [deg, ok] of [[2, true], [4, false]]) {
 		const b = mkBoard(8);
 		place(b, 0, home(b, 0)); place(b, 1, home(b, 1), deg);
 		assert((b.trySnap(b.pieces[1].group).length > 0) === ok, deg + '°');
@@ -165,13 +165,13 @@ await row('snap: the dropped group is aligned exactly, and chains (one drop join
 	place(b, 0, home(b, 0)); place(b, 2, home(b, 2));            // 0 and 2, with a gap at 1
 	b.trySnap(b.pieces[0].group); b.trySnap(b.pieces[2].group);
 	assert(b.groups.size === 64);
-	place(b, 1, home(b, 1).add(new THREE.Vector3(0.004, 0, -0.003)), 3);
+	place(b, 1, home(b, 1).add(new THREE.Vector3(0.002, 0, -0.002)), 2);
 	const j = b.trySnap(b.pieces[1].group);
 	assert(j.length === 2, 'joins ' + j.length);
 	const g = b.pieces[1].group;
 	assert(b.pieces[0].group === g && b.pieces[2].group === g && g.pieces.length === 3);
 	const p = b.pose(b.pieces[1]).pos;
-	near(p.x, home(b, 1).x, 0.009); // within the neighbours' own tolerance, and neighbours are exact relative to each other
+	near(p.x, home(b, 1).x, 0.004); // within the neighbours' own tolerance, and neighbours are exact relative to each other
 	const d01 = b.pose(b.pieces[1]).pos.sub(b.pose(b.pieces[0]).pos), want = home(b, 1).sub(home(b, 0));
 	assert(d01.distanceTo(want) < 1e-6, 'relative placement exact');
 });
@@ -229,11 +229,10 @@ await row('flip: turns over about a horizontal axis, hops, lands flat; twice = b
 	assert(b.up(g) > 0.999, 'face up again');
 	near(g.pos.x, 0.4, 0.002); near(g.pos.z, 0.2, 0.002);
 });
-await row('scatter: ~a third face down, none inside the build area, deterministic per seed', () => {
+await row('scatter: all face up, none inside the build area, deterministic per seed', () => {
 	const b = mkBoard(12); b.scatter();
-	const down = [...b.groups].filter(g => b.up(g) < 0).length / b.groups.size;
-	assert(down > 0.2 && down < 0.5, 'down share ' + down);
-	for (const g of b.groups) assert(!(Math.abs(g.pos.x) < b.size / 2 + 0.04 && Math.abs(g.pos.z) < b.size / 2 + 0.04), 'inside');
+	assert([...b.groups].every(g => b.up(g) > 0.999), 'a piece lies face down');
+	for (const g of b.groups) assert(!(Math.abs(g.pos.x) < b.size / 2 + 0.02 && Math.abs(g.pos.z) < b.size / 2 + 0.02), 'inside');
 	const c = mkBoard(12); c.scatter();
 	assert(b.pieces[7].group.pos.distanceTo(c.pieces[7].group.pos) < 1e-9);
 });
@@ -320,7 +319,7 @@ await row('hands: grabbing keeps the offset — the piece does not jump; it foll
 	const h = fakeHand(); const { api } = mkHands(b, [h]);
 	const g = b.pieces[5].group, p0 = g.pos.clone(), q0 = g.quat.clone();
 	// pinch point 1 cm beside the piece, a little above
-	const pinchAt = new THREE.Vector3(0.03, 0.012, 0.0);
+	const pinchAt = new THREE.Vector3(0.018, 0.006, 0.0);
 	// put the pinch point (mid of the two tips) at pinchAt + dx
 	const put = (dx, gap) => {
 		h.set({ at: new THREE.Vector3(0, 0.012, 0), gap });

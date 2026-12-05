@@ -26,7 +26,7 @@ const maxAniso = Math.min(8, renderer.capabilities.getMaxAnisotropy());
 // ---- the 2D camera: straight down, the picture's top at the screen's top ---------------------
 function fitCamera() {
 	const b = app.board, size = b ? b.size : 0.6;
-	const hx = size / 2 + 0.5, hz = size / 2 + 0.4, t = Math.tan(THREE.MathUtils.degToRad(camera.fov / 2));
+	const hx = size / 2 + 0.3, hz = size / 2 + 0.23, t = Math.tan(THREE.MathUtils.degToRad(camera.fov / 2));
 	const h = Math.max(hz / t, hx / (t * camera.aspect));
 	camera.up.set(0, 0, -1);
 	camera.position.set(0, h, 0.0001); camera.lookAt(0, 0, 0);
