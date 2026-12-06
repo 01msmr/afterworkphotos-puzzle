@@ -5,18 +5,17 @@
 // (Depth parallax needs depth maps from AWP's ingest — not built.)
 import * as THREE from 'three';
 import { dateText } from 'puzzle/data';
-import { arcText, fontReady, disposeLetters } from 'puzzle/letters';
+import { arcText, lineText, splitLines, textWidth, MAX_SPAN, fontReady, disposeLetters } from 'puzzle/letters';
 
 export function timeText(sec) {
 	const m = Math.floor(sec / 60), s = Math.floor(sec % 60);
 	return m >= 60 ? `${Math.floor(m / 60)} h ${String(m % 60).padStart(2, '0')} min` : `${m}:${String(s).padStart(2, '0')} min`;
 }
-// the words on the arcs: the title is the description (first letter up), the place beneath it
+// the words: the title is the description, the place beneath it; all in capitals, nothing cut off
 export function headlines(photo) {
-	const cut = t => (t.length > 40 ? t.slice(0, 39).trimEnd() + '…' : t);
-	const d = (photo.desc || '').trim(), p = (photo.place || '').trim();
-	const title = d ? d[0].toUpperCase() + d.slice(1) : p || 'afterworkphotos';
-	return { title: cut(title), place: d && p ? cut(p) : '' };
+	const up = t => (t || '').trim().replace(/\s+/g, ' ').toLocaleUpperCase('de');
+	const d = up(photo.desc), p = up(photo.place);
+	return { title: d || p || 'AFTERWORKPHOTOS', place: d && p ? p : '' };
 }
 export const SIZES_SHOWN = [8, 12, 16];
 // "64 Teile 3:12 · 144 Teile 12:31 · 256 Teile —" as rows for the card and the DOM
@@ -125,22 +124,25 @@ export function createFinale({ board, root, photoTex, from, getCamera, texts = n
 		const m = new THREE.Mesh(new THREE.BoxGeometry(w, fh, h), fm); m.position.set(x, top - c.y - 0.0003 + fh / 2 - 0.001, z); m.visible = false; m.castShadow = true; show.add(m);
 	}
 	show.add(pic);
-	// the letters: title on the outer arc, place on the inner one, both over the top edge; a record adds a line beneath
-	const txt = new THREE.Group(), arcs = [];
+	// the letters. The title on arcs over the top edge — one, or two lines for a long title (first line outside);
+	// the place straight above the edge, not animated; a record adds a line beneath the frame.
+	const txt = new THREE.Group(), seq = [], plain = [];
 	txt.rotation.x = -Math.PI / 2; txt.position.y = top - c.y; txt.visible = false; show.add(txt);
 	if (texts && fontReady()) {
-		const add = (text, r, em, delay, dir = 1, shift = 0) => {
-			if (!text) return;
-			const a = arcText(text, r, em); a.group.position.y = shift; txt.add(a.group);
-			a.letters.forEach(L => { L.delay = delay + L.i * 0.05; L.dir = dir; L.em = a.em; });
-			arcs.push(a);
-		};
-		const rPlace = 0.8 * size, hPlace = 0.075 * size, hTitle = 0.13 * size;
-		add(texts.place, rPlace, hPlace, 0.55, -1);
-		add(texts.title, rPlace + 0.72 * hPlace + 0.04 * size, hTitle, 0.15, 1);
-		if (record) add('Neue Bestzeit!', 60, 0.07 * size, 1.7, 1, -60 - size / 2 - 0.14 * size);
+		const rIn = 0.74 * size;
+		const em1 = 0.13 * size, two = textWidth(texts.title, em1) / rIn > MAX_SPAN * 0.85 && texts.title.includes(' ');
+		const lines = two ? splitLines(texts.title) : [texts.title], em = two ? 0.105 * size : em1;
+		let r = rIn;
+		const byLine = [];
+		for (let k = lines.length - 1; k >= 0; k--) {               // the last line is the inner arc
+			const a = arcText(lines[k], r, em); txt.add(a.group); byLine[k] = a.letters;
+			r += 0.73 * a.em + 0.04 * size;
+		}
+		seq.push(...byLine.flat());                                  // reading order: first line first
+		if (record) { const a = lineText('NEUE BESTZEIT!', 0.07 * size, size); a.group.position.y = -size / 2 - 0.1 * size; txt.add(a.group); seq.push(...a.letters); }
+		if (texts.place) { const a = lineText(texts.place, 0.06 * size, size * 0.9); a.group.position.y = size / 2 + 0.012 + 0.025 * size; a.group.visible = false; txt.add(a.group); plain.push(a.group); }
 	}
-	const letters = arcs.flatMap(a => a.letters);
+	const letters = seq;
 	show.position.copy(c); show.quaternion.copy(g.quat); show.userData.start = { pos: c.clone(), quat: g.quat.clone() };
 	root.add(show);
 
@@ -174,7 +176,7 @@ export function createFinale({ board, root, photoTex, from, getCamera, texts = n
 		}
 		lt += dt;
 		animateLetters(lt);
-		if (record) { fm.emissiveIntensity = 0.25 + 0.2 * Math.sin(lt * 5); sparks.update(dt, lt, show, size, top - c.y); }
+		if (record) { fm.emissiveIntensity = 0.25 + 0.2 * Math.sin(lt * 5); sparks.update(dt, lt - Math.max(0, tEnd - 1.1), show, size, top - c.y); }
 		if (F.phase === 'rise') {
 			const e = ease(Math.min(1, F.t / RISE)), s0 = show.userData.start;
 			show.position.lerpVectors(s0.pos, F.target.pos, e); show.position.y += 0.12 * Math.sin(Math.PI * e);
@@ -183,29 +185,26 @@ export function createFinale({ board, root, photoTex, from, getCamera, texts = n
 			if (F.t >= RISE) finish();
 		}
 	};
-	// each letter pops out of the picture (grows with an overshoot, turns once about its own axis, slides out
-	// from the middle), flashes when it has landed, then the gold runs along the arcs and the letters bob.
-	// A record does all that harder: brighter, faster, with a fountain of sparks and a glowing frame.
+	// Each letter zooms from 1/10 to full size about its own middle while it turns about its z axis (the flat
+	// glyph's normal, same origin), quick (0.35 s), and every one starts when the one before has run 1/6 of
+	// its time — they overlap by 5/6. Afterwards the title glows and breathes, and the place appears (no animation).
+	// A record does it harder: a stronger, faster glow, and the frame glows too.
+	const D = 0.35, STEP = D / 6, T0 = 0.1;
+	letters.forEach((L, k) => { L.delay = T0 + k * STEP; });
+	const tEnd = letters.length ? T0 + (letters.length - 1) * STEP + D : 0;
 	function animateLetters(t) {
 		const R = record ? 1 : 0;
 		for (const L of letters) {
-			const p = Math.min(1, Math.max(0, (t - L.delay) / 0.75)), m = L.mesh;
+			const p = Math.min(1, Math.max(0, (t - L.delay) / D)), m = L.mesh;
 			m.visible = p > 0;
 			if (!m.visible) continue;
-			const q = p - 1, e = 1 + 2.70158 * q * q * q + 1.70158 * q * q;
-			m.scale.setScalar(L.em * Math.max(e, 0));
-			m.rotation.y = (1 - ease(p)) * Math.PI * 2 * L.dir;
-			m.position.copy(L.base).multiplyScalar(0.55 + 0.45 * ease(p));
-			const tl = t - L.delay - 0.75;
-			let glow = 0, bob = 0;
-			if (tl > 0) {
-				glow = 0.9 * Math.exp(-tl * 5) * (1 + R) + (0.35 + 0.65 * R) * Math.pow(Math.max(0, Math.sin(tl * (2.4 + 2 * R) - L.i * 0.5)), 10) + 0.2 * R;
-				bob = Math.sin(tl * (2 + 2 * R) - L.i * 0.45) * 0.004 * size * (1 + 1.5 * R);
-				if (R) m.scale.setScalar(L.em * (1 + 0.06 * Math.pow(Math.max(0, Math.sin(tl * 4 - L.i * 0.5)), 6)));
-			}
-			m.position.z = bob;
-			L.mat.emissiveIntensity = glow;
+			const e = 1 - Math.pow(1 - p, 3);
+			m.scale.setScalar(L.em * (0.1 + 0.9 * e));
+			m.rotation.z = L.rot + (1 - e) * Math.PI * 2;
+			const tl = t - tEnd;
+			L.mat.emissiveIntensity = tl > 0 ? Math.min(1, tl / 0.6) * (0.5 + 0.2 * Math.sin(tl * 2.4) + R * (0.5 + 0.3 * Math.sin(tl * 5))) : 0.5 * Math.exp(-Math.max(0, t - L.delay - D) * 6) * (p >= 1 ? 1 : 0);
 		}
+		if (t >= tEnd) plain.forEach(g => (g.visible = true));
 	}
 	function finish() { F.done = true; F.phase = 'done'; F.onDone && F.onDone(F); }
 	F.dispose = () => {

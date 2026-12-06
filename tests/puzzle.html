@@ -693,38 +693,51 @@ await row('finale: in the headset the picture rises, stands up, and floats 1 m i
 	assert(top.y > 0.99, 'upright'); near(F.show.scale.x * b.size, 0.7, 1e-6, '70 cm wide');
 });
 
-await row('finale: title and place on two concentric arcs above the picture, in gold 3D letters, nothing over the picture', async () => {
-	const { loadFont, arcText, MAX_SPAN } = await import('puzzle/letters'); const { headlines } = await import('puzzle/win');
+await row('finale: gold 3D capitals — the title on one arc, or two for a long title; the place straight above the picture; nothing over the picture', async () => {
+	const { loadFont, arcText, lineText, splitLines, MAX_SPAN } = await import('puzzle/letters'); const { headlines } = await import('puzzle/win');
 	await loadFont();
-	const h = headlines({ desc: 'orange railing', place: 'Oderen' }); assert(h.title === 'Orange railing' && h.place === 'Oderen', 'title first, place second');
-	assert(headlines({ desc: '', place: 'Oderen' }).title === 'Oderen' && headlines({ desc: 'lamp', place: null }).place === '', 'one of them missing');
-	assert(headlines({ desc: 'x'.repeat(60), place: '' }).title.length === 40, 'long titles are cut');
+	const h = headlines({ desc: 'orange railing', place: 'Oderen' }); assert(h.title === 'ORANGE RAILING' && h.place === 'ODEREN', 'all capitals, title first');
+	assert(headlines({ desc: '', place: 'Oderen' }).title === 'ODEREN' && headlines({ desc: 'lamp', place: null }).place === '', 'one of them missing');
+	assert(headlines({ desc: 'straße ' + 'x'.repeat(60), place: '' }).title.length > 60, 'nothing cut off');
+	assert(splitLines('TREE WITH GOLDEN FOLIAGE').join('|') === 'TREE WITH|GOLDEN FOLIAGE' && splitLines('ONE').length === 1, 'two lines, alike');
 	const a = arcText('Hello World', 0.5, 0.05);
 	assert(a.letters.length === 10, 'ten letters, the space stays empty');
-	for (const L of a.letters) { near(L.base.length(), 0.5, 1e-9, 'on the circle'); near(L.mesh.rotation.z, -L.theta, 1e-9, 'upright towards outside'); }
-	assert(a.letters[0].theta < 0 && a.letters.at(-1).theta > 0 && a.letters.every((L, i, v) => !i || L.theta > v[i - 1].theta), 'reads left to right over the top');
+	for (const L of a.letters) { const d = L.base.length(); assert(d > 0.5 && d < 0.5 + 0.05, 'on the arc'); near(L.mesh.rotation.z, L.rot, 1e-9); }
+	assert(a.letters[0].rot > 0 && a.letters.at(-1).rot < 0 && a.letters.every((L, i, v) => !i || L.rot < v[i - 1].rot), 'reads left to right over the top');
 	const w = arcText('x'.repeat(40), 0.3, 0.1); assert(w.span <= MAX_SPAN + 1e-9 && w.em < 0.1, 'long text shrinks to fit');
+	const ln = lineText('AB', 0.05); near(ln.letters[0].base.x + ln.letters[1].base.x, 0, 0.01, 'a straight line, centred');
+	const dep = new THREE.Box3().setFromObject(ln.letters[0].mesh).getSize(new THREE.Vector3()); assert(dep.z > 0.2 * 0.05, 'real depth ' + dep.z);
 	const b = mkBoard(8); b.gather();
 	const F = createFinale({ board: b, root: b.root, photoTex: new THREE.Texture(), from: 0, getCamera: null, texts: h });
-	assert(F.letters.length === 19, 'letters of both lines: ' + F.letters.length);
+	assert(F.letters.length === 13, 'the title letters (the place is plain): ' + F.letters.length);
+	const place = F.show.children.find(o => o.isGroup).children.find(g => g.isGroup && !g.visible);
+	assert(place && !place.visible, 'place waits');
 	for (let i = 0; i < 70; i++) F.update(1 / 60);
-	assert(F.letters.every(L => !L.mesh.visible || L.mesh.scale.x < L.em * 1.2), 'just starting'); 
+	assert(F.letters.every(L => !L.mesh.visible || L.mesh.scale.x < L.em * 1.01), 'just starting');
 	for (let i = 0; i < 15; i++) F.update(1 / 60);
-	const shown = F.letters.filter(L => L.mesh.visible).length; assert(shown > 0 && shown < 19, 'they come one after the other: ' + shown);
+	const shown = F.letters.filter(L => L.mesh.visible).length; assert(shown > 2 && shown < 13, 'they come one after the other, overlapping: ' + shown);
+	const mid = F.letters.find(L => L.mesh.visible && L.mesh.scale.x < L.em * 0.99 && L.mesh.scale.x > L.em * 0.1);
+	assert(mid && Math.abs(mid.mesh.rotation.z - mid.rot) > 0.01, 'zooming and turning about its own middle');
+	assert(F.letters[1].delay - F.letters[0].delay < 0.35 / 5, 'each starts before the one before has done 1/5 of its run');
+	assert(!place.visible, 'still waiting for the title');
 	for (let i = 0; i < 240; i++) F.update(1 / 60);
-	assert(F.letters.every(L => L.mesh.visible && Math.abs(L.mesh.rotation.y) < 1e-6 && Math.abs(L.mesh.scale.x / L.em - 1) < 0.01), 'all in, upright, full size');
+	assert(F.letters.every(L => L.mesh.visible && Math.abs(L.mesh.rotation.z - L.rot) < 1e-9 && Math.abs(L.mesh.scale.x / L.em - 1) < 1e-9), 'all in, upright, full size');
+	assert(place.visible, 'the place appears'); assert(F.letters.every(L => L.mat.emissiveIntensity > 0.2), 'the title glows');
 	const hs = b.size / 2;
-	for (const L of F.letters) { const p = L.mesh.position; assert(Math.abs(p.x) > hs || p.y > hs, `over the picture: ${p.x.toFixed(3)} ${p.y.toFixed(3)}`); }
-	const rT = Math.hypot(F.letters[F.letters.length - 1].base.x, F.letters[F.letters.length - 1].base.y), rP = Math.hypot(F.letters[0].base.x, F.letters[0].base.y);
-	assert(rT > rP, 'title outside, place inside');
+	for (const L of F.letters) { const p = L.mesh.position; assert(Math.abs(p.x) > hs || Math.abs(p.y) > hs, `over the picture: ${p.x.toFixed(3)} ${p.y.toFixed(3)}`); }
 	assert(F.letters[0].mat.color.r > 0.9 && F.letters[0].mat.metalness === 1, 'gold');
 	F.dispose();
+	// a long title: two arcs, the first line outside
+	const F2 = createFinale({ board: b, root: b.root, photoTex: new THREE.Texture(), from: 0, getCamera: null, texts: { title: 'TREE WITH GOLDEN FOLIAGE IN AUTUMN', place: '' } });
+	const rr = F2.letters.map(L => Math.hypot(L.base.x, L.base.y)), first = rr.slice(0, 15).reduce((x, y) => x + y) / 15, last = rr.slice(-15).reduce((x, y) => x + y) / 15;
+	assert(first > last + 0.01, 'two lines: the first is the outer arc ' + first.toFixed(3) + ' / ' + last.toFixed(3));
+	F2.dispose();
 });
 await row('finale: a record adds sparks, a glowing frame, a third line of letters; no record, none of that', async () => {
 	const { loadFont } = await import('puzzle/letters'); await loadFont();
 	const run = rec => { const b = mkBoard(8); b.gather(); const F = createFinale({ board: b, root: b.root, photoTex: new THREE.Texture(), from: 0, getCamera: null, texts: { title: 'Lamp', place: 'Ort' }, record: rec }); for (let i = 0; i < 60 * 5; i++) F.update(1 / 60); return { F, b }; };
 	const a = run(false), r = run(true);
-	assert(a.F.letters.length === 7 && r.F.letters.length === 7 + 13, 'the record line: ' + r.F.letters.length);
+	assert(a.F.letters.length === 4 && r.F.letters.length === 4 + 13, 'the record line: ' + r.F.letters.length);
 	const pts = o => o.b.root.children.find(c => c.isPoints);
 	assert(!pts(a), 'no sparks without a record'); assert(pts(r), 'sparks');
 	const col = pts(r).geometry.attributes.color.array; let lit = 0; for (let i = 0; i < col.length; i += 3) if (col[i] > 0) lit++;
