@@ -150,10 +150,14 @@ export class Box {
 		// quit: a small round button with a stop square, right beside START
 		const quit = new ChoicePanel({ settings: by('quit'), width: 0.011, height: 0.011, em: 0.0075 });
 		quit.group.rotation.x = Math.PI / 2; quit.group.position.set(R + 0.0095, -0.0005, 0); this.lidObj.add(quit.group);
+		// START while no game runs (the box full, or a finished one), the stop button while one does
+		start.enabled = () => !this.running; quit.enabled = () => this.running;
 		this.ui = { header, caption, start, quit };
 		this.panels = [header, caption, start, quit];
 		this.syncSettings(false);
 	}
+	get running() { return !this.full && !!this.board && !this.board.won; }
+	_showButtons() { const u = this.ui; if (!u) return; u.start.group.visible = !this.running; u.quit.group.visible = this.running; }
 	syncSettings(animate = true) { this.panels.forEach(p => p.sync(animate)); }
 	refreshSettings() { this.panels.forEach(p => p.refresh()); }
 	// a new game on the same box: the pieces in again, the lid on, upright where the box stands
@@ -265,7 +269,7 @@ export class Box {
 
 	// ---- the frame ---------------------------------------------------------------------------------------------
 	update(dt) {
-		this.panels.forEach(p => p.update(dt));
+		this.panels.forEach(p => p.update(dt)); this._showButtons();
 		for (const t of this.things) {
 			const m = t.motion;
 			if (!m) continue;

@@ -854,6 +854,7 @@ await row('settings: the hint and end buttons on the lid are pressed by a finger
 	cap.update(0.016); press('hint'); assert(st.hinted === 1, 'hint pressed');
 	st.can = false; st.hints = 0; cap.update(0.016); press('hint'); assert(st.hinted === 1, 'disabled: nothing');
 	assert(slot('hint').str.endsWith('0'), 'count shown: ' + slot('hint').str);
+	box.full = false; box.update(0.016);      // a game runs: the stop button is there
 	{ const q = box.ui.quit, s0 = q.slots[0], w = q.group.localToWorld(new THREE.Vector3(s0.cx, 0, 0.025)), d0 = w.sub(B.joints['index-finger-tip'].position); B.set({ at: new THREE.Vector3(0.6, 1.3, 0.6), gap: 0.05 });
 		for (const k in B.joints) B.joints[k].position.add(q.group.localToWorld(new THREE.Vector3(s0.cx, 0, 0.025)).sub(B.joints['index-finger-tip'].position)); poker.update(0.5);
 		for (const k in B.joints) B.joints[k].position.add(q.group.localToWorld(new THREE.Vector3(s0.cx, 0, 0.004)).sub(B.joints['index-finger-tip'].position)); poker.update(0.5); }
@@ -862,6 +863,12 @@ await row('settings: the hint and end buttons on the lid are pressed by a finger
 	const snd = box.ui.caption.slots.find(s => s.setting.key === 'sound'), was = realSound.muted;
 	B.set({ at: new THREE.Vector3(0.6, 1.3, 0.6), gap: 0.05 }); tipTo(snd, 0.025); poker.update(0.5); tipTo(snd, 0.004); poker.update(0.5);
 	assert(realSound.muted !== was, 'sound flipped'); realSound.setMuted(was);
+});
+await row('settings: START shows while no game runs, the stop button while one does', () => {
+	const { b, box } = mkBoxS(); const { start, quit } = box.ui;
+	box.update(0.016); assert(box.full && start.group.visible && start.enabled() && !quit.group.visible && !quit.enabled(), 'box full: START');
+	box.lid.grab(); box.body.grab(); tiltBox(box, 110); step(b, box, 3); assert(!box.full && !start.group.visible && quit.group.visible && quit.enabled() && !start.enabled(), 'poured: the stop button');
+	b.won = true; box.update(0.016); assert(start.group.visible && !quit.group.visible, 'finished: START again');
 });
 await row('settings: a new game on the same box — pieces in again, lid on, the new piece count animates in', () => {
 	const { b, box, S, st } = mkBoxS();
