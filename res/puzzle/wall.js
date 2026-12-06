@@ -127,7 +127,7 @@ export function createWall({ scene, renderer, catalog, onPick, current = () => n
 			const gx = x0 + (yr - catalog.lo + (side < 0 ? 0 : 1)) * bw;
 			yg.fillStyle = INK; yg.fillRect(gx - 2, bt - 8, 4, bb - bt + 16);
 			yg.beginPath(); yg.arc(gx, bt - 14, 16, 0, Math.PI * 2); yg.fillStyle = GOLD; yg.fill(); yg.strokeStyle = '#6b4a00'; yg.lineWidth = 3; yg.stroke();
-			yg.fillStyle = INK; yg.font = '600 34px system-ui, sans-serif'; yg.fillText(String(yr), Math.min(cw - 40, Math.max(40, gx)), ch * 0.1);
+			yg.fillStyle = INK; yg.font = '600 34px system-ui, sans-serif'; const lw = yg.measureText(String(yr)).width / 2 + 14; yg.fillText(String(yr), Math.min(cw - lw, Math.max(lw, gx)), ch * 0.12);
 		}
 		years.tex.needsUpdate = true; dirty.filter = false;
 	}

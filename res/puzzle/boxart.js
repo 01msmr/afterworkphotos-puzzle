@@ -54,11 +54,9 @@ function drawMiniBox(g, cx, cy, size, lying, alpha = 1, D = 4) {
 	g.restore();
 }
 // photo: an image to print into the frame (the choice cards); the 3D box lays its photo on as a plane instead
-// the photo's own title (AWP's description), in the game's language when there is a translation, with a capital first letter
-let titles = null;
-export const loadTitles = () => fetch(new URL('titles-de.json' + new URL(import.meta.url).search, import.meta.url)).then(r => r.json()).then(j => (titles = j)).catch(() => null);
+// the photo's own title: AWP's description, in German from `desc_de` when the game speaks German; a capital first letter
 export function photoTitle(p) {
-	const en = (p && (p.desc || p.place)) || '', s = (getLang() === 'de' && titles && titles[en]) || en;
+	const s = (p && ((getLang() === 'de' && p.desc_de) || p.desc || p.place)) || '';
 	return s.charAt(0).toUpperCase() + s.slice(1);
 }
 export function drawArt(c, photo = null, caption = '', placeholder = false) {

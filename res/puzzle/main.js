@@ -14,7 +14,6 @@ import { loadFont } from 'puzzle/letters';
 import { t, applyDom, onLang } from 'puzzle/i18n';
 import { createSettings, optionText, isButton } from 'puzzle/settings';
 import { createCatalog } from 'puzzle/catalog';
-import { loadTitles } from 'puzzle/boxart';
 import { createBrowse2D } from 'puzzle/browse2d';
 
 const RAIN_H = 0.4;   // START in the headset: the pieces fall from 40 cm above the table
@@ -236,7 +235,7 @@ app.pick = pick;
 	try {
 		loadFont().catch(() => {});
 		photos = await loadPhotos();
-		app.photos = photos; app.catalog = createCatalog(photos, photos.places); loadTitles().then(() => app.box && app.box.art.tex.userData.draw());
+		app.photos = photos; app.catalog = createCatalog(photos, photos.places);
 		iconBitmap = await fetchBitmap('/apple-touch-icon.png').catch(() => null);
 		if (iconBitmap) iconTex = bitmapTexture(iconBitmap, { flip: false, repeat: true, anisotropy: maxAniso });
 		input = createInput2D({ canvas: renderer.domElement, camera, root, board: () => app.board, onHint: hint, onDebug: app.debug ? () => app.board.gather() : null });

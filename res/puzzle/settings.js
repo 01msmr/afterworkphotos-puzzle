@@ -240,6 +240,7 @@ export function drawPiece(g, cx, cy, size, color) {
 
 // the speaker of a sound button: a body and cone, waves when on, a slash when off
 function drawSpeaker(g, cx, cy, r, color, on) {
+	cx -= r * (on ? 0.325 : 0.1);   // the whole glyph (speaker and waves, or the slash) is centred on the given point
 	g.save(); g.fillStyle = g.strokeStyle = color; g.lineWidth = r * 0.22; g.lineCap = 'round';
 	const x = cx - r * 0.7;
 	g.beginPath(); g.moveTo(x, cy - r * 0.35); g.lineTo(x + r * 0.45, cy - r * 0.35); g.lineTo(x + r * 1.05, cy - r * 0.9); g.lineTo(x + r * 1.05, cy + r * 0.9); g.lineTo(x + r * 0.45, cy + r * 0.35); g.lineTo(x, cy + r * 0.35); g.closePath(); g.fill();
