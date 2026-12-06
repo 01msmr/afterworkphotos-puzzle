@@ -29,7 +29,7 @@ const INK = '#f1ebe0', MUTE = '#a9a296', GOLD = '#ffcf5a';
 // front of its options (small, muted), align: 'left' | 'center' | 'right', decor(g, k, { xEnd, yMid, em }): extra
 // printing after layout (the puzzle-piece icon).
 export class ChoicePanel {
-	constructor({ settings, width, height, em, inactive = 0.62, captions = false, capEm = em * 0.5, align = 'left', decor = null, gapAfter = {} }) {
+	constructor({ settings, width, height, em, inactive = 0.46, captions = false, capEm = em * 0.5, align = 'left', decor = null, gapAfter = {} }) {
 		this.gapAfter = gapAfter;
 		this.settings = settings; this.W = width; this.H = height; this.em0 = em; this.inactive = inactive; this.captions = captions;
 		this.capEm0 = capEm; this.align = align; this.decor = decor;
@@ -77,8 +77,8 @@ export class ChoicePanel {
 				continue;
 			}
 			if (active && fontReady()) continue;       // the chosen one stands in 3D instead (flat gold without the font)
-			g.fillStyle = active || hov ? GOLD : INK; g.globalAlpha = active ? 1 : 0.8;
-			g.font = `700 ${Math.round(this.em * (active ? 1 : this.inactive) * k)}px system-ui, sans-serif`; g.fillText(s.str, x, ym);
+			g.fillStyle = active ? GOLD : hov ? INK : MUTE; g.globalAlpha = active ? 1 : hov ? 0.95 : 0.75;   // the others: smaller, lighter, dim grey — only a hover lifts them
+			g.font = `${active ? 700 : 500} ${Math.round(this.em * (active ? 1 : this.inactive) * k)}px system-ui, sans-serif`; g.fillText(s.str, x, ym);
 			g.globalAlpha = 1;
 		}
 		if (this.decor) this.decor(g, k, { xEnd: (this.xEnd + W / 2) * k, yMid: ym, em: this.em * k, at: key => (this.edges[key] + W / 2) * k });
