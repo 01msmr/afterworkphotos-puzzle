@@ -7,7 +7,7 @@ BOX.lidW = BOX.w + 2 * (BOX.clear + BOX.wall);   // the lid's inner width = the 
 BOX.lidH = BOX.h + BOX.wall;                     // the same shape, only wider: it reaches down to the table
 // ---- the printing: all in plane units of the lid's top (x right, y up the picture), metres
 export const BRAND = 'Afterwork Puzzles';
-export const ART = { photo: 0.126, photoX: -0.012, photoY: 0.0065, frame: 0.0035 };   // the photo's side, its centre's offset below the middle (y = -photoY), the gap to the thin frame line
+export const ART = { photo: 0.12, photoX: 0, photoY: 0.0065, frame: 0.0035 };   // the photo's side, its centre's offset below the middle (y = -photoY), the gap to the thin frame line
 // a quatrefoil pattern like the border of a puzzle box, faint on teal
 export function paintField(g, W, H, step) {
 	const grad = g.createLinearGradient(0, 0, W, H); grad.addColorStop(0, '#0e4562'); grad.addColorStop(1, '#16546f');
@@ -42,7 +42,8 @@ function drawMiniBox(g, cx, cy, size, lying, alpha = 1, D = 4) {
 	g.restore();
 }
 // photo: an image to print into the frame (the choice cards); the 3D box lays its photo on as a plane instead
-export function drawArt(c, photo = null) {
+export const photoTitle = p => (p && (p.desc || p.place)) || '';
+export function drawArt(c, photo = null, caption = '') {
 	const g = c.getContext('2d'), k = c.width / BOX.lidW;
 	paintField(g, c.width, c.height, 118 * c.width / 1024);
 	if (photo) {
@@ -56,16 +57,25 @@ export function drawArt(c, photo = null) {
 	// the maker's name always on top, centred, the jigsaw-piece symbol right behind it
 	const band = fy, fs = band * 0.38, ym = band * 0.52;
 	g.fillStyle = 'rgba(244,239,230,.96)'; g.textAlign = 'left'; g.textBaseline = 'middle'; g.font = `700 ${Math.round(fs)}px ${FAMILY}, system-ui, sans-serif`;
-	const tw = g.measureText(BRAND).width, gw = tw + fs * 1.4, x0 = (c.width - gw) / 2;   // name + symbol centred on the lid
+	const tw = g.measureText(BRAND).width, sz = fs * 1.05, gapI = fs * 0.55, gw = sz + gapI + tw + fs * 1.4, g0 = (c.width - gw) / 2, x0 = g0 + sz + gapI;   // sign + name + symbol, centred together
 	g.fillText(BRAND, x0, ym);
 	drawPiece(g, x0 + tw + fs * 0.9, ym, fs * 0.95, '#ffcf5a');
 	// the "choose another puzzle" sign left of the name: a small white 3 x 3 grid of symbolic boxes
-	{ const sz = fs * 1.05, cell = sz / 3, bx = x0 - fs * 0.55 - sz, by = ym - sz / 2;
+	{ const cell = sz / 3, bx = g0, by = ym - sz / 2;
 		g.fillStyle = 'rgba(244,239,230,.96)';
 		for (let i = 0; i < 3; i++) for (let j = 0; j < 3; j++) {
 			const mid = i === 1 && j === 1;   // the middle one, the chosen puzzle: bigger, lying on the table
 			drawMiniBox(g, bx + (i + 0.5) * cell, by + (j + 0.5) * cell, cell * (mid ? 1.15 : 0.78), mid, mid ? 1 : 0.66);
 		} }
+	// the photo's own title under the picture, centred, as large as it fits
+	if (caption) {
+		const bottom = fy + 2 * half * k, cy2 = bottom + (c.height - bottom) * 0.46, maxW = 2 * half * k * 0.98;
+		let f = band * 0.3; g.textAlign = 'center'; g.fillStyle = 'rgba(244,239,230,.94)';
+		for (; f > band * 0.17; f *= 0.94) { g.font = `600 ${Math.round(f)}px ${FAMILY}, system-ui, sans-serif`; if (g.measureText(caption).width <= maxW) break; }
+		let txt = caption; while (txt.length > 1 && g.measureText(txt).width > maxW) txt = txt.slice(0, -1);
+		if (txt !== caption) txt = txt.replace(/\s+\S*$/, '').replace(/[\s,.;:]+$/, '') + '…';
+		g.fillText(txt, (c.width / 2) + ART.photoX * k, cy2);
+	}
 	return c;
 }
 

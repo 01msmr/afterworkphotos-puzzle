@@ -9,7 +9,7 @@ import * as THREE from 'three';
 import { T, cardboardNormal } from 'puzzle/piece';
 import { ChoicePanel, drawPiece } from 'puzzle/settings';
 import { t } from 'puzzle/i18n';
-import { BOX, ART, paintField, drawArt, drawWall, loadBrandFont } from 'puzzle/boxart';
+import { BOX, ART, paintField, drawArt, drawWall, loadBrandFont, photoTitle } from 'puzzle/boxart';
 
 export { BOX } from 'puzzle/boxart';
 export const POUR_FULL_DEG = 75, POUR_EMPTY_DEG = 105, POUR_RATE = 45;   // tip that starts the pour (full box, empty box); pieces per second
@@ -51,7 +51,7 @@ const canvasTex = (w, h, draw) => {
 };
 
 export class Box {
-	constructor({ root, board, photo }) {
+	constructor({ root, board, photo, title = '' }) {
 		this.root = root; this.board = board;
 		const normal = cardboardNormal(); normal.repeat.set(4, 4);
 		const card = c => new THREE.MeshStandardMaterial({ color: c, roughness: 0.88, normalMap: normal, normalScale: new THREE.Vector2(0.4, 0.4) });
@@ -61,7 +61,7 @@ export class Box {
 		this.lidObj = new THREE.Group(); tray(BOX.lidW, BOX.lidH, BOX.wall, this.mats.lid, this.lidObj);
 		// the lid's top, like a puzzle box: a printed teal field, the photo in a thin frame, a header band above
 		// (the piece count with the jigsaw-piece icon, the START button) and a caption band below (language, sound)
-		this.art = { tex: canvasTex(1024, 1024, drawArt) };
+		this.title = title; this.art = { tex: canvasTex(1024, 1024, c => drawArt(c, null, this.title)) };
 		const flat = (geo, mat, y, z = 0, x = 0) => { const m = new THREE.Mesh(geo, mat); m.rotation.x = Math.PI / 2; m.position.set(x, y, z); m.receiveShadow = true; this.lidObj.add(m); return m; };
 		flat(new THREE.PlaneGeometry(BOX.lidW, BOX.lidW), new THREE.MeshStandardMaterial({ map: this.art.tex, roughness: 0.7, metalness: 0 }), -0.00015);
 		flat(new THREE.PlaneGeometry(ART.photo, ART.photo), this.mats.photo, -0.0003, -ART.photoY, ART.photoX);
@@ -87,14 +87,14 @@ export class Box {
 		const by = (...keys) => settings.filter(s => keys.includes(s.key));
 		const hw = BOX.lidW / 2, half = ART.photo / 2 + ART.frame;
 		const plane = (panel, yc, parent = this.lidObj, xc = 0) => { panel.group.rotation.x = Math.PI / 2; panel.group.position.set(xc, -0.0005, yc); parent.add(panel.group); };
-		// the piece count at the right edge of the picture, one under the other (the title with its piece symbol is printed on top)
-		const colX = (ART.photoX + half + hw) / 2;
-		const count = new ChoicePanel({ settings: by('size'), width: hw - ART.photoX - half - 0.007, height: 2 * half - 0.004, em: 0.0105, inactive: 0.68, vertical: true });
-		plane(count, -ART.photoY, this.lidObj, colX);
-		// caption band below the picture: hint, language, sound
-		const capTop = -ART.photoY - half - 0.002, capBot = -hw + 0.002;
-		const caption = new ChoicePanel({ settings: by('hint', 'lang', 'sound'), width: 2 * half, height: capTop - capBot, em: 0.0072, inactive: 0.72, captions: true, capEm: 0.0048, align: 'center' });
-		plane(caption, (capTop + capBot) / 2, this.lidObj, ART.photoX);
+		// the piece count at the left edge of the picture, one under the other; hint, language, sound as round buttons at the right
+		// (the title with its signs is printed on top, the photo's own title underneath)
+		const mL = hw + ART.photoX - half, mR = hw - ART.photoX - half;
+		const count = new ChoicePanel({ settings: by('size'), width: mL - 0.006, height: 2 * half - 0.004, em: 0.0105, inactive: 0.68, vertical: true });
+		plane(count, -ART.photoY, this.lidObj, (-hw + ART.photoX - half) / 2);
+		const room = 0.03;                                      // the corner below belongs to START / stop
+		const side = new ChoicePanel({ settings: by('hint', 'lang', 'sound'), width: mR - 0.006, height: 2 * half - 0.004 - room, em: 0.0085, vertical: true, round: true });
+		plane(side, -ART.photoY + room / 2, this.lidObj, (ART.photoX + half + hw) / 2);
 		// the printed title is a button too (invisible, a gold underline when touched): opens the puzzle choice
 		const band = hw + ART.photoY - half, browse = new ChoicePanel({ settings: by('browse'), width: 0.13, height: band * 0.8, em: 0.0075 });
 		plane(browse, hw - band * 0.52, this.lidObj, 0);
@@ -106,12 +106,12 @@ export class Box {
 		plane(quit, cz, this.lidObj, cx); quit.group.position.y = -0.0009;
 		// START while no game runs (the box full, or a finished one), the stop button while one does
 		start.enabled = () => !this.running; quit.enabled = () => this.running;
-		this.ui = { count, caption, start, quit, browse };
-		this.panels = [count, caption, start, quit, browse];
+		this.ui = { count, side, start, quit, browse };
+		this.panels = [count, side, start, quit, browse];
 		this.syncSettings(false);
 	}
 	// another photo on the lid
-	setPhoto(tex) { this.mats.photo.map = tex; this.mats.photo.needsUpdate = true; }
+	setPhoto(tex, title = this.title) { this.mats.photo.map = tex; this.mats.photo.needsUpdate = true; if (title !== this.title) { this.title = title; this.art.tex.userData.draw(); } }
 	get running() { return !this.full && !!this.board && !this.board.won; }
 	_showButtons() { const u = this.ui; if (!u) return; u.start.group.visible = !this.running; u.quit.group.visible = this.running; }
 	syncSettings(animate = true) { this.panels.forEach(p => p.sync(animate)); }

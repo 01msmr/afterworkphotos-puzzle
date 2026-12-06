@@ -1,7 +1,7 @@
 // The headset's photo choice: a wall standing in the air in front of you (opened by the lid's title button).
 // The same catalog as the screen's overlay (catalog.js), drawn as planes and touched with a fingertip like the
-// lid: left a map (a pin per place) and a year bar with two grips, right a grid of rendered boxes (boxcard.js)
-// that scrolls by dragging — with swing and a rubber band — and chooses by a tap. Only the boxes in view exist
+// lid: left a map (a pin per place) and a year bar with two grips, right a grid of rendered boxes (boxcard.js), three rows
+// that scrolls sideways by dragging — with swing and a rubber band — and chooses by a tap. Only the boxes in view exist
 // as meshes (a pool keyed by item), their pictures are made when they come near and kept for a while.
 import * as THREE from 'three';
 import { t, onLang } from 'puzzle/i18n';
@@ -11,16 +11,16 @@ import { isValid, joint, pinchDistance } from 'puzzle/hands';
 
 // metres, in the wall's plane: x right, y up, the middle of the wall at 0
 export const L = {
-	W: 0.92, H: 0.62, cols: 4,
+	W: 0.92, H: 0.62, rows: 3,
 	head: { y: 0.265, h: 0.07 },
 	map: { x: -0.31, y: 0.12, w: 0.26, h: 0.2 },
 	years: { x: -0.31, y: -0.06, w: 0.26, h: 0.12 },
 	grid: { x0: -0.15, x1: 0.44, top: 0.22, bot: -0.29 },
 	reset: { x: 0.235, w: 0.15 }, close: { x: 0.385, w: 0.1 },
 };
-L.cell = (L.grid.x1 - L.grid.x0) / L.cols;
-L.gridH = L.grid.top - L.grid.bot;
-const PX = 2000, POOL = L.cols * 6, TAP = 0.01, CACHE = 90, TOUCH = 0, RELEASE = 0.012, HOVER = 0.04;
+L.gridH = L.grid.top - L.grid.bot; L.gridW = L.grid.x1 - L.grid.x0;
+L.cell = L.gridH / L.rows;
+const PX = 2000, POOL = L.rows * 6, TAP = 0.01, CACHE = 90, TOUCH = 0, RELEASE = 0.012, HOVER = 0.04;
 const GOLD = '#ffcf5a', INK = '#f1ebe0';
 
 const rounded = (w, h, r) => {
@@ -52,13 +52,13 @@ export function createWall({ scene, renderer, catalog, onPick, current = () => n
 	const inside = (p, x, y) => Math.abs(x - p.cx) <= p.w / 2 && Math.abs(y - p.cy) <= p.h / 2;
 
 	// ---- the tiles: a pool keyed by item index, boxes drawn lazily and kept (LRU)
-	const topPlane = new THREE.Plane(), botPlane = new THREE.Plane();
+	const leftPlane = new THREE.Plane(), rightPlane = new THREE.Plane();
 	const slots = Array.from({ length: POOL }, () => {
-		const mat = new THREE.MeshBasicMaterial({ transparent: true, depthWrite: false, toneMapped: false, clippingPlanes: [topPlane, botPlane], opacity: 0 });
+		const mat = new THREE.MeshBasicMaterial({ transparent: true, depthWrite: false, toneMapped: false, clippingPlanes: [leftPlane, rightPlane], opacity: 0 });
 		const mesh = new THREE.Mesh(new THREE.PlaneGeometry(L.cell * 0.98, L.cell * 0.98), mat); mesh.visible = false; mesh.renderOrder = 13; group.add(mesh); own.push(mat, mesh.geometry);
 		return { mesh, mat, idx: -1, lift: 0 };
 	});
-	const markMat = new THREE.MeshBasicMaterial({ color: 0xffcf5a, transparent: true, opacity: 0.3, depthWrite: false, toneMapped: false, clippingPlanes: [topPlane, botPlane] });
+	const markMat = new THREE.MeshBasicMaterial({ color: 0xffcf5a, transparent: true, opacity: 0.3, depthWrite: false, toneMapped: false, clippingPlanes: [leftPlane, rightPlane] });
 	const mark = new THREE.Mesh(rounded(L.cell * 0.94, L.cell * 0.94, 0.012), markMat); mark.visible = false; mark.renderOrder = 12; mark.position.z = 0.0025; group.add(mark); own.push(mark.geometry, markMat);
 	const pics = new Map();                                    // photo id → { tex, last }
 	const picture = p => {
@@ -72,14 +72,14 @@ export function createWall({ scene, renderer, catalog, onPick, current = () => n
 		for (const [id, e] of old) { if (e.tex) e.tex.dispose(); pics.delete(id); }
 	};
 
-	const rows = () => Math.ceil(items.length / L.cols), maxScroll = () => Math.max(0, rows() * L.cell - L.gridH);
+	const cols = () => Math.ceil(items.length / L.rows), maxScroll = () => Math.max(0, cols() * L.cell - L.gridW);
 	// where an item sits (before hover): its centre
-	const tilePos = i => [L.grid.x0 + ((i % L.cols) + 0.5) * L.cell, L.grid.top - (Math.floor(i / L.cols) + 0.5) * L.cell + scroll];
+	const tilePos = i => [L.grid.x0 + (Math.floor(i / L.rows) + 0.5) * L.cell - scroll, L.grid.top - ((i % L.rows) + 0.5) * L.cell];
 	// the item under a point of the wall, or -1
 	const tileAt = (x, y) => {
 		if (x < L.grid.x0 || x > L.grid.x1 || y > L.grid.top || y < L.grid.bot) return -1;
-		const c = Math.floor((x - L.grid.x0) / L.cell), r = Math.floor((L.grid.top - y + scroll) / L.cell), i = r * L.cols + c;
-		return r >= 0 && i < items.length ? i : -1;
+		const c = Math.floor((x - L.grid.x0 + scroll) / L.cell), r = Math.min(L.rows - 1, Math.floor((L.grid.top - y) / L.cell)), i = c * L.rows + r;
+		return c >= 0 && i < items.length ? i : -1;
 	};
 
 	// ---- the printed parts
@@ -180,12 +180,12 @@ export function createWall({ scene, renderer, catalog, onPick, current = () => n
 				const px0 = s.x; s.x = x; s.y = y;
 				if (s.region === 'grid') {
 					if (!s.moved && Math.hypot(x - s.x0, y - s.y0) > TAP) s.moved = true;
-					if (s.moved) { scroll = softClamp(s.s0 + (y - s.y0)); vel = dt > 0 ? 0.6 * vel + 0.4 * ((y - s.ly) / dt) : vel; dragging = true; }
+					if (s.moved) { scroll = softClamp(s.s0 - (x - s.x0)); vel = dt > 0 ? 0.6 * vel + 0.4 * (-(x - s.lx) / dt) : vel; dragging = true; }
 				} else if (s.region === 'years') yearTo(x, s.grip);
 				else if (Math.hypot(x - s.x0, y - s.y0) > TAP) s.moved = true;
 				void px0;
 			}
-			s.ly = y;
+			s.lx = x;
 		});
 		hoverIdx = hov;
 		if (!dragging) {                                                     // swing out, rubber band back
@@ -204,12 +204,12 @@ export function createWall({ scene, renderer, catalog, onPick, current = () => n
 	// ---- placing the boxes and drawing what changed
 	const ax = new THREE.Vector3(), pp = new THREE.Vector3();
 	function layout(dt) {
-		ax.set(0, 1, 0).transformDirection(group.matrixWorld);
-		pp.set(0, L.grid.top, 0).applyMatrix4(group.matrixWorld); topPlane.setFromNormalAndCoplanarPoint(ax.clone().negate(), pp);
-		pp.set(0, L.grid.bot, 0).applyMatrix4(group.matrixWorld); botPlane.setFromNormalAndCoplanarPoint(ax, pp);
-		const r0 = Math.max(0, Math.floor(scroll / L.cell) - 1), now = current(); let marked = false;
+		ax.set(1, 0, 0).transformDirection(group.matrixWorld);
+		pp.set(L.grid.x0, 0, 0).applyMatrix4(group.matrixWorld); leftPlane.setFromNormalAndCoplanarPoint(ax, pp);
+		pp.set(L.grid.x1, 0, 0).applyMatrix4(group.matrixWorld); rightPlane.setFromNormalAndCoplanarPoint(ax.clone().negate(), pp);
+		const c0 = Math.max(0, Math.floor(scroll / L.cell) - 1), now = current(); let marked = false;
 		for (const s of slots) s.idx = -2;
-		for (let i = r0 * L.cols; i < Math.min(items.length, (r0 + 6) * L.cols); i++) slots[i % POOL].idx = i;
+		for (let i = c0 * L.rows; i < Math.min(items.length, (c0 + 6) * L.rows); i++) slots[i % POOL].idx = i;
 		for (const s of slots) {
 			if (s.idx < 0) { s.mesh.visible = false; continue; }
 			const p = items[s.idx], e = picture(p), [x, y] = tilePos(s.idx), up = s.idx === hoverIdx ? 1 : 0;
@@ -239,7 +239,7 @@ export function createWall({ scene, renderer, catalog, onPick, current = () => n
 		group.position.set(headPos.x + d.x * 0.65, tableY + 0.4, headPos.z + d.z * 0.65);
 		group.lookAt(headPos.x, group.position.y, headPos.z); group.rotateX(-0.17);
 		const now = current(), i = now ? items.findIndex(p => p.id === now.id) : -1;
-		scroll = i < 0 ? 0 : Math.min(maxScroll(), Math.max(0, Math.floor(i / L.cols) * L.cell - L.cell));
+		scroll = i < 0 ? 0 : Math.min(maxScroll(), Math.max(0, Math.floor(i / L.rows) * L.cell - L.cell));
 		group.updateWorldMatrix(true, false);
 	}
 	function close() { isOpen = false; group.visible = false; st.forEach(s => { s.down = false; }); }

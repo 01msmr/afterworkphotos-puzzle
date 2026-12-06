@@ -16,7 +16,7 @@ export function createSettings({ getSize, setSize, start, browse, hint, getHints
 		{ key: 'size', label: 'pieceCount', options: sizes.map(n => ({ v: n, text: String(n * n) })), get: getSize, set: setSize },
 		{ key: 'start', label: 'startBtn', kind: 'button', options: [{ v: 'go', text: () => t('startBtn') }], get: () => null, set: () => start && start() },
 		{ key: 'browse', label: 'chooseBtn', kind: 'button', style: 'ghost', options: [{ v: 'browse', text: '' }], get: () => null, set: () => browse && browse() },
-		{ key: 'hint', label: 'hint', kind: 'button', style: 'pill', options: [{ v: 'hint', text: () => `${t('hint')} · ${getHints()}` }], get: () => null, set: () => hint && hint(), disabled: () => !canHint() },
+		{ key: 'hint', label: 'hint', kind: 'button', style: 'pill', short: () => getHints(), options: [{ v: 'hint', text: () => `${t('hint')} · ${getHints()}` }], get: () => null, set: () => hint && hint(), disabled: () => !canHint() },
 		{ key: 'quit', label: 'quit', kind: 'button', style: 'stop', options: [{ v: 'quit', text: '' }], get: () => null, set: () => quit && quit() },
 		{ key: 'lang', label: 'language', kind: 'toggle', options: [{ v: 'de', text: 'DE' }, { v: 'en', text: 'EN' }], get: getLang, set: setLang },
 		{ key: 'sound', label: 'sound', kind: 'toggle', icon: 'speaker', options: [{ v: true, text: () => t('on') }, { v: false, text: () => t('off') }], get: () => !sound.muted, set: v => sound.setMuted(!v) },
@@ -36,7 +36,8 @@ const INK = '#f1ebe0', MUTE = '#cbc4b6', GOLD = '#ffcf5a';
 // front of its options (small, muted), align: 'left' | 'center' | 'right', decor(g, k, { xEnd, yMid, em }): extra
 // printing after layout (the puzzle-piece icon).
 export class ChoicePanel {
-	constructor({ settings, width, height, em, inactive = 0.46, captions = false, capEm = em * 0.5, align = 'left', decor = null, gapAfter = {}, vertical = false }) {
+	constructor({ settings, width, height, em, inactive = 0.46, captions = false, capEm = em * 0.5, align = 'left', decor = null, gapAfter = {}, vertical = false, round = false }) {
+		this.round = round;
 		this.gapAfter = gapAfter; this.vertical = vertical;   // vertical: the options one under the other
 		this.f0 = settings.length === 1 && (settings[0].style === 'stop' || settings[0].style === 'ghost') ? 1 : 0;   // a lone round button fills its panel
 		this.settings = settings; this.W = width; this.H = height; this.em0 = em; this.inactive = inactive; this.captions = captions;
@@ -59,7 +60,7 @@ export class ChoicePanel {
 				if (isToggle(s)) { const cur = s.options.find(o => o.v === s.get()) || s.options[0]; rows.push({ setting: s, v: null, o: cur, str: optionText(cur) }); }
 				else for (const o of s.options) rows.push({ setting: s, v: o.v, o, str: optionText(o) });
 			}
-			const n = rows.length, pitch = Math.min(this.H / n, this.em0 * 2.1);
+			const n = rows.length, pitch = Math.min(this.H / n, this.em0 * (this.round ? 3.4 : 2.1));
 			this.slots = rows.map((r, i) => ({ ...r, cx: 0, cy: ((n - 1) / 2 - i) * pitch, w: this.W, h: pitch }));
 			this.caps = []; this.edges = {}; this.f = 1; this.em = em0; this.capEm = capEm0; this.xEnd = this.W / 2; this.hover = null;
 			return;
@@ -96,6 +97,15 @@ export class ChoicePanel {
 		g.textAlign = 'center';
 		for (const s of this.slots) {
 			const x = (s.cx + W / 2) * k, ym = ym0 - s.cy * k, active = this.isActive(s), hov = this.hover === s;
+			if (this.round && (isToggle(s.setting) || s.setting.style === 'pill')) {   // a round button: language code, speaker, hint with its count
+				const set = s.setting, r = Math.min(s.w, s.h) * k * 0.46, off = set.disabled && set.disabled(), sound = set.icon === 'speaker';
+				g.globalAlpha = off ? 0.4 : 1; g.strokeStyle = hov && !off ? GOLD : INK; g.fillStyle = hov && !off ? 'rgba(255,207,90,.28)' : 'rgba(255,255,255,.1)'; g.lineWidth = Math.max(2, r * 0.07);
+				g.beginPath(); g.arc(x, ym, r, 0, Math.PI * 2); g.fill(); g.stroke();
+				if (sound) drawSpeaker(g, x, ym, r * 0.5, set.get() ? GOLD : INK, set.get());
+				else if (set.short) { g.fillStyle = MUTE; g.font = `600 ${Math.round(r * 0.34)}px system-ui, sans-serif`; g.fillText(t(set.label).toUpperCase(), x, ym - r * 0.42); g.fillStyle = GOLD; g.font = `700 ${Math.round(r * 0.9)}px system-ui, sans-serif`; g.fillText(String(set.short()), x, ym + r * 0.2); }
+				else { g.fillStyle = GOLD; g.font = `700 ${Math.round(r * 0.8)}px system-ui, sans-serif`; g.fillText(s.str, x, ym); }
+				g.globalAlpha = 1; continue;
+			}
 			if (isToggle(s.setting)) {                 // a dual option: one button, it shows its state
 				const w = s.w * k * 0.96, h = this.em * 1.35 * k, sound = s.setting.icon === 'speaker', on = sound ? s.setting.get() : true;
 				g.strokeStyle = hov ? GOLD : INK; g.fillStyle = hov ? 'rgba(255,207,90,.28)' : 'rgba(255,255,255,.1)'; g.lineWidth = Math.max(2, this.em * k * 0.07);

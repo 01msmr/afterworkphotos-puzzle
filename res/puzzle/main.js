@@ -14,6 +14,7 @@ import { loadFont } from 'puzzle/letters';
 import { t, applyDom, onLang } from 'puzzle/i18n';
 import { createSettings, optionText, isButton } from 'puzzle/settings';
 import { createCatalog } from 'puzzle/catalog';
+import { photoTitle } from 'puzzle/boxart';
 import { createBrowse2D } from 'puzzle/browse2d';
 
 const RAIN_H = 0.4;   // START in the headset: the pieces fall from 40 cm above the table
@@ -214,7 +215,7 @@ async function usePhoto(photo) {
 	if (photoTex) staleTex.push(photoTex);
 	photoTex = bitmapTexture(bm, { anisotropy: maxAniso });   // the texture takes the bitmap; the analysis has already read it
 	app.photoTex = photoTex;
-	if (app.box) app.box.setPhoto(photoTex);
+	if (app.box) app.box.setPhoto(photoTex, photoTitle(photo));
 	saved = await loadGame(photo.id);
 	$('resume').hidden = !saved;
 	buildStart(suggest(a));

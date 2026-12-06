@@ -3,7 +3,7 @@
 // above. One shared small renderer turns it into a canvas per photo (cheap enough for hundreds, rendered when asked);
 // the screen's grid (browse2d.js) and the headset's wall use the same pictures. Without WebGL: a flat drawing.
 import * as THREE from 'three';
-import { BOX, paintField, drawArt, drawWall, loadBrandFont } from 'puzzle/boxart';
+import { BOX, paintField, drawArt, drawWall, loadBrandFont, photoTitle } from 'puzzle/boxart';
 import { thumbUrl } from 'puzzle/catalog';
 
 let R = null;
@@ -42,9 +42,9 @@ function setup(size) {
 }
 
 // the card of a photo image → a canvas of size × size, transparent around the box
-export function drawBoxCard(canvas, img) {
+export function drawBoxCard(canvas, img, caption = '') {
 	const size = canvas.width, r = R && R.size === size ? R : setup(size);
-	const art = document.createElement('canvas'); art.width = art.height = 1024; drawArt(art, img);
+	const art = document.createElement('canvas'); art.width = art.height = 1024; drawArt(art, img, caption);
 	const tex = new THREE.CanvasTexture(art); tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = 8;
 	tex.repeat.set(1 / BOX.lidW, 1 / BOX.lidW); tex.offset.set(0.5, 0.5);   // the cap's uv are metres (−W/2…W/2) → 0…1
 	r.capMat.map = tex; r.capMat.needsUpdate = true;
@@ -61,7 +61,7 @@ export function boxCard(photo, size = 256) {
 	const key = photo.id + ':' + size;
 	if (!cards.has(key)) {
 		const p = Promise.all([loadBrandFont().catch(() => null), new Promise((ok, no) => { const im = new Image(); im.onload = () => ok(im); im.onerror = no; im.src = thumbUrl(photo); })])
-			.then(([, im]) => new Promise(ok => { chain = chain.then(() => { const c = document.createElement('canvas'); c.width = c.height = size; ok(drawBoxCard(c, im)); }); }));
+			.then(([, im]) => new Promise(ok => { chain = chain.then(() => { const c = document.createElement('canvas'); c.width = c.height = size; ok(drawBoxCard(c, im, photoTitle(photo))); }); }));
 		cards.set(key, p); p.catch(() => cards.delete(key));
 	}
 	return cards.get(key);

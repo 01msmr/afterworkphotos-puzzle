@@ -8,6 +8,7 @@ import { sound } from 'puzzle/sound';
 import { t } from 'puzzle/i18n';
 import { createPoker } from 'puzzle/settings';
 import { createWall } from 'puzzle/wall';
+import { photoTitle } from 'puzzle/boxart';
 
 function textPlane(text, w = 0.5) {
 	const c = document.createElement('canvas'); c.width = 1024; c.height = 256;
@@ -51,7 +52,7 @@ export async function startXR({ app, fitCamera, input, onEnd }) {
 	const setupBox = () => {
 		const b = app.board;
 		if (!b || (b.touched && !b.rained) || app.box) return;
-		const box = new Box({ root, board: b, photo: app.photoTex });
+		const box = new Box({ root, board: b, photo: app.photoTex, title: photoTitle(app.photo) });
 		box.place(new THREE.Vector3(0, 0, b.size / 2 + 0.16), 0);
 		if (b.rained) box.empty(b); else box.pack();
 		if (app.settings) box.addSettings(app.settings);
