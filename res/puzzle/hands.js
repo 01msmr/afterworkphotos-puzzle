@@ -7,6 +7,7 @@
 //   tap     index tip touches the same piece twice within 0.4 s, no pinch → it hops and turns over
 //   cloth   both hands pinch into empty space → every piece follows, like a tablecloth
 import * as THREE from 'three';
+import { createSweep } from 'puzzle/sweep';
 
 export const PINCH_ON = 0.003, PINCH_OFF = 0.015, GRAB_R = 0.01;
 export const TAP_DOWN = 0.003, TAP_UP = 0.012, TAP_WINDOW = 0.4;
@@ -72,6 +73,7 @@ export function createHands({ hands, getBoard, getBox = () => null, root, scene,
 		touching: false, lastPiece: null, lastT: -9, P: new THREE.Vector3(), Q: new THREE.Quaternion(), valid: false,
 	}));
 	let t = 0, cloth = null;
+	const sweep = createSweep({ getBoard, root });
 	const rootInv = new THREE.Matrix4(), tmp = new THREE.Vector3(), tmpQ = new THREE.Quaternion(), Hm = new THREE.Matrix4(), Gm = new THREE.Matrix4(), one = new THREE.Vector3(1, 1, 1);
 	const toLocal = (v, out = new THREE.Vector3()) => out.copy(v).applyMatrix4(rootInv);
 
@@ -100,7 +102,7 @@ export function createHands({ hands, getBoard, getBox = () => null, root, scene,
 		// offset = inverse(hand) × thing, so it stays exactly where it is in the hand
 		Hm.compose(s.P, s.Q, one);
 		Gm.compose(thing.pos, thing.quat, one).premultiply(root.matrixWorld);
-		s.grab = { thing, offset: Hm.clone().invert().multiply(Gm) };
+		s.grab = { thing, offset: Hm.clone().invert().multiply(Gm), yaw: 0 };
 		s.pf.reset();
 		s.lost = 0;
 	}
@@ -117,6 +119,7 @@ export function createHands({ hands, getBoard, getBox = () => null, root, scene,
 		rootInv.copy(root.matrixWorld).invert();
 		let hover = null;
 
+		// 1. who is where: pinch state, grabs, dots
 		hands.forEach((h, i) => {
 			const s = st[i];
 			s.valid = isValid(h);
@@ -129,10 +132,10 @@ export function createHands({ hands, getBoard, getBox = () => null, root, scene,
 			s.lost = 0;
 			pinchPoint(h, s.P);
 			palmFrame(h, handedness(h), tmp, s.Q);
-			const d = pinchDistance(h);
+			s.d = pinchDistance(h);
 			dots[i].position.copy(s.P);
-			if (!s.pinching && d < PINCH_ON) { s.pinching = true; startPinch(i, h, s); }
-			else if (s.pinching && d > PINCH_OFF) { s.pinching = false; endPinch(s); }
+			if (!s.pinching && s.d < PINCH_ON) { s.pinching = true; startPinch(i, h, s); }
+			else if (s.pinching && s.d > PINCH_OFF) { s.pinching = false; endPinch(s); }
 			dots[i].material.color.setHex(s.pinching ? (s.grab ? 0x7dffa8 : 0xffd27a) : 0xffffff);
 			dots[i].material.opacity = s.pinching ? 0.9 : 0.5;
 			dots[i].scale.setScalar(s.pinching ? 0.7 : 1);
@@ -146,19 +149,32 @@ export function createHands({ hands, getBoard, getBox = () => null, root, scene,
 				}
 				jointMeshes[i].count = k; jointMeshes[i].instanceMatrix.needsUpdate = true; jointMeshes[i].visible = true;
 			}
+		});
 
+		// 2. fingers on the table: a dial for the held piece, or a heap carried / spread
+		const sw = sweep.update(dt, hands.map((h, i) => ({ h, valid: st[i].valid, pinching: st[i].pinching, holding: !!st[i].grab })));
+
+		// 3. what the hands do with it
+		hands.forEach((h, i) => {
+			const s = st[i];
+			if (!s.valid) return;
 			if (s.grab) {
+				if (sw.from >= 0 && sw.from !== i) s.grab.yaw += sw.dial;
 				const P = new THREE.Vector3(), Q = new THREE.Quaternion();
 				s.pf.filter(s.P, s.Q, dt, P, Q);
 				Hm.compose(P, Q, one);
-				Gm.multiplyMatrices(Hm, s.grab.offset).premultiply(rootInv);
+				Gm.multiplyMatrices(Hm, s.grab.offset);
+				if (s.grab.yaw) {                                  // the passive hand's turn, about the vertical through the pinch point
+					Gm.premultiply(Hm.makeTranslation(-P.x, -P.y, -P.z)).premultiply(Hm.makeRotationY(s.grab.yaw)).premultiply(Hm.makeTranslation(P.x, P.y, P.z));
+				}
+				Gm.premultiply(rootInv);
 				const pos = new THREE.Vector3(), quat = new THREE.Quaternion();
 				Gm.decompose(pos, quat, tmp);
 				s.grab.thing.hold(pos, quat);
 			} else if (!s.pinching) {
 				const near = board.nearest(toLocal(s.P), GRAB_R);
 				if (near && !hover) hover = near.piece;
-				tap(h, s, board, d);
+				if (!sweep.state[i].kind) tap(h, s, board, s.d);
 			}
 		});
 
@@ -198,6 +214,7 @@ export function createHands({ hands, getBoard, getBox = () => null, root, scene,
 	return {
 		update, state: st,
 		get clothing() { return !!cloth; },
-		dispose() { dots.forEach(d => scene.remove(d)); jointMeshes.forEach(m => scene.remove(m)); st.forEach(endPinch); },
+		sweep,
+		dispose() { sweep.dispose(); dots.forEach(d => scene.remove(d)); jointMeshes.forEach(m => scene.remove(m)); st.forEach(endPinch); },
 	};
 }

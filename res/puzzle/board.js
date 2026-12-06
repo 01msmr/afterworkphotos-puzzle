@@ -178,13 +178,14 @@ export class Board {
 				if (fast) {
 					const k = 1 - Math.exp(-25 * dt);
 					g.pos.y += (m.rest - g.pos.y) * k;
-					g.quat.slerp(m.q, k);
+					g.quat.slerp(m.q, k).normalize();
 				} else {
 					g.vy = Math.min(g.vy + 5 * dt, 0.35);   // falls slowly
 					g.pos.y = Math.max(m.rest, g.pos.y - g.vy * dt);
-					g.quat.slerp(m.q, 1 - Math.exp(-6 * dt));
+					g.quat.slerp(m.q, 1 - Math.exp(-6 * dt)).normalize();
 				}
-				this._clampTable(g);
+				const y0 = g.pos.y; this._clampTable(g);
+				if (g.pos.y > y0 + 1e-9) m.rest = Math.max(m.rest, g.pos.y);   // a leaning piece's corner holds it up
 				this._apply(g);
 				if (Math.abs(g.pos.y - m.rest) < 2e-4 && g.quat.angleTo(m.q) < 0.005) {
 					g.pos.y = m.rest; g.quat.copy(m.q); g.motion = null; this._apply(g);
@@ -196,10 +197,22 @@ export class Board {
 				g.quat.slerp(this._flatTarget(g), 1 - Math.exp(-4 * dt));
 				const rest = this._restY(g);
 				if (g.pos.y <= rest && m.v.y < 0) {
-					if (rest > T / 2 + 3.5 * T && (m.bounces = (m.bounces || 0) + 1) <= 6) {   // a heap this high: slide off it
+					// at most two lie flat on each other, very rarely three; what would be higher hops off sideways
+					const below = Math.round((rest - T / 2) / T);
+					m.cap = m.cap ?? (Math.random() < 0.08 ? 2 : 1);
+					if (below > m.cap && (m.bounces = (m.bounces || 0) + 1) <= 8) {
 						const a = Math.random() * Math.PI * 2;
-						m.v.set(Math.cos(a) * 0.35, 0.9, Math.sin(a) * 0.35); g.pos.y = rest + 0.0005;
-					} else { g.pos.y = rest; g.vy = 0; g.motion = { type: 'settle', q: this._flatTarget(g), rest }; }
+						m.v.set(Math.cos(a) * 0.35, 0.7, Math.sin(a) * 0.35); g.pos.y = rest + 0.0005;
+					} else {
+						g.vy = 0;
+						let q = this._flatTarget(g), at = rest;
+						if (below > 0 && Math.random() < 0.55) {    // leaning on the piece below, not flat
+							const tilt = (7 + Math.random() * 7) * Math.PI / 180, axis = new THREE.Vector3(Math.cos(Math.random() * 6.283), 0, Math.sin(Math.random() * 6.283));
+							q = new THREE.Quaternion().setFromAxisAngle(axis, tilt).multiply(q).normalize();
+							at = Math.max(rest, T / 2 + S * 0.62 * Math.sin(tilt));
+						}
+						g.pos.y = Math.max(g.pos.y, at); g.motion = { type: 'settle', q, rest: at };
+					}
 				}
 				this._apply(g);
 			} else if (m.type === 'flip') {

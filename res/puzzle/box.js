@@ -1,15 +1,19 @@
-// The box: small, square (18 × 18 × 6 cm), on the table, the pieces inside, the lid showing the
-// photo — the picture to puzzle by, which stays graspable once taken off. Lift the lid; take the
-// box in a hand and tip it past 100° and the pieces pour out (gravity and the table, no physics
-// engine; they land and settle like any dropped piece). Headset only — in 2D the pieces are
-// scattered at once. Both the box and the lid are "things" for the hands: pos, quat, grab, hold, release.
+// The box: small, square (18 × 18 × 6 cm), on the table, the pieces inside. The lid is the same
+// tray as the bottom, only larger in x and z so that it slips over it — turned upside down, its
+// floor is the top and shows the photo: the picture to puzzle by, which stays graspable once taken
+// off. Lift the lid; take the box in a hand and tip it, and the pieces pour out — the fuller the
+// box, the earlier (a full one from about 75°, a nearly empty one only past 105°). Gravity and the
+// table, no physics engine. Headset only — in 2D the pieces are scattered at once. Both the box and
+// the lid are "things" for the hands: pos, quat, grab, hold, release.
 import * as THREE from 'three';
 import { T, cardboardNormal } from 'puzzle/piece';
 
-export const BOX = { w: 0.18, h: 0.06, wall: 0.004, lidW: 0.186, lidH: 0.012 };
-export const POUR_DEG = 100, POUR_RATE = 45;     // degrees; pieces per second
+export const BOX = { w: 0.18, h: 0.06, wall: 0.004, clear: 0.0015 };
+BOX.lidW = BOX.w + 2 * (BOX.clear + BOX.wall);   // the lid's inner width = the box's outer width + play
+BOX.lidH = BOX.h + BOX.wall;                     // the same shape, only wider: it reaches down to the table
+export const POUR_FULL_DEG = 75, POUR_EMPTY_DEG = 105, POUR_RATE = 45;   // tip that starts the pour (full box, empty box); pieces per second
 export const BOX_BACK_SHARE = 0;                 // pieces that leave the box face down (0 = all face up)
-const UP = new THREE.Vector3(0, 1, 0);
+const UP = new THREE.Vector3(0, 1, 0), FLIP_X = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(1, 0, 0), Math.PI);
 const _m = new THREE.Matrix4(), _m2 = new THREE.Matrix4(), _v = new THREE.Vector3(), _q = new THREE.Quaternion(), _one = new THREE.Vector3(1, 1, 1);
 
 const yawOnly = q => {
@@ -22,35 +26,33 @@ function boxDistance(pt, pos, quat, center, half) {
 	_v.copy(pt).applyMatrix4(_m).sub(center);
 	return Math.hypot(Math.max(Math.abs(_v.x) - half.x, 0), Math.max(Math.abs(_v.y) - half.y, 0), Math.max(Math.abs(_v.z) - half.z, 0));
 }
+// a tray: floor and four walls, the origin at the middle of the floor's underside, the open side up
+function tray(w, h, wall, mat, parent) {
+	const part = (gw, gh, gd, x, y, z) => {
+		const m = new THREE.Mesh(new THREE.BoxGeometry(gw, gh, gd), mat);
+		m.position.set(x, y, z); m.castShadow = m.receiveShadow = true; parent.add(m);
+	};
+	part(w, wall, w, 0, wall / 2, 0);
+	part(w, h, wall, 0, h / 2, (w - wall) / 2); part(w, h, wall, 0, h / 2, -(w - wall) / 2);
+	part(wall, h, w - 2 * wall, (w - wall) / 2, h / 2, 0); part(wall, h, w - 2 * wall, -(w - wall) / 2, h / 2, 0);
+}
 
 export class Box {
 	constructor({ root, board, photo }) {
 		this.root = root; this.board = board;
 		const normal = cardboardNormal(); normal.repeat.set(4, 4);
-		this.mats = {
-			body: new THREE.MeshStandardMaterial({ color: 0xa6957c, roughness: 0.88, normalMap: normal, normalScale: new THREE.Vector2(0.4, 0.4) }),
-			lid: new THREE.MeshStandardMaterial({ color: 0x6f6355, roughness: 0.85, normalMap: normal, normalScale: new THREE.Vector2(0.4, 0.4) }),
-			photo: new THREE.MeshStandardMaterial({ map: photo, roughness: 0.45, metalness: 0 }),
-		};
-		const { w, h, wall, lidW, lidH } = BOX;
-		this.bodyObj = new THREE.Group();
-		const part = (gw, gh, gd, x, y, z) => {
-			const m = new THREE.Mesh(new THREE.BoxGeometry(gw, gh, gd), this.mats.body);
-			m.position.set(x, y, z); m.castShadow = m.receiveShadow = true; this.bodyObj.add(m);
-		};
-		part(w, wall, w, 0, wall / 2, 0);
-		part(w, h, wall, 0, h / 2, (w - wall) / 2); part(w, h, wall, 0, h / 2, -(w - wall) / 2);
-		part(wall, h, w - 2 * wall, (w - wall) / 2, h / 2, 0); part(wall, h, w - 2 * wall, -(w - wall) / 2, h / 2, 0);
-		this.lidObj = new THREE.Group();
-		const lid = new THREE.Mesh(new THREE.BoxGeometry(lidW, lidH, lidW), this.mats.lid);
-		lid.castShadow = lid.receiveShadow = true;
-		const pic = new THREE.Mesh(new THREE.PlaneGeometry(lidW - 0.012, lidW - 0.012), this.mats.photo);
-		pic.rotation.x = -Math.PI / 2; pic.position.y = lidH / 2 + 0.0003; pic.receiveShadow = true;
-		this.lidObj.add(lid, pic);
+		const card = c => new THREE.MeshStandardMaterial({ color: c, roughness: 0.88, normalMap: normal, normalScale: new THREE.Vector2(0.4, 0.4) });
+		this.mats = { body: card(0xa6957c), lid: card(0x6f6355), photo: new THREE.MeshStandardMaterial({ map: photo, roughness: 0.45, metalness: 0 }) };
+		this.bodyObj = new THREE.Group(); tray(BOX.w, BOX.h, BOX.wall, this.mats.body, this.bodyObj);
+		this.lidObj = new THREE.Group(); tray(BOX.lidW, BOX.lidH, BOX.wall, this.mats.lid, this.lidObj);
+		// the photo on the floor's outer face, which is the top once the lid is turned over
+		const pic = new THREE.Mesh(new THREE.PlaneGeometry(BOX.lidW - 0.012, BOX.lidW - 0.012), this.mats.photo);
+		pic.rotation.x = Math.PI / 2; pic.position.y = -0.0003; pic.receiveShadow = true;
+		this.lidObj.add(pic);
 		root.add(this.bodyObj, this.lidObj);
 
 		this.body = this._thing('body'); this.lid = this._thing('lid'); this.lid.attached = true;
-		this.full = false; this.queue = []; this.local = new Map(); this.acc = 0; this.vel = new THREE.Vector3(); this._last = null;
+		this.full = false; this.queue = []; this.total = 0; this.local = new Map(); this.acc = 0; this.vel = new THREE.Vector3(); this._last = null;
 		this.things = [this.body, this.lid];
 		this.onEvent = null;
 		this.place(new THREE.Vector3(), 0);
@@ -70,6 +72,12 @@ export class Box {
 		this.lid.attached = true; this.lid.motion = null;
 		this._sync();
 	}
+	// the lid's pose on the box: turned over, its floor on the rim, its walls round the box
+	_lidOn(pos, quat) {
+		_m.compose(this.body.pos, this.body.quat, _one);
+		_m2.compose(_v.set(0, BOX.h + BOX.wall, 0), FLIP_X, _one);
+		_m.multiply(_m2).decompose(pos, quat, new THREE.Vector3());
+	}
 
 	// ---- the pieces inside --------------------------------------------------------------------------
 	pack() {
@@ -86,7 +94,7 @@ export class Box {
 			this.queue.push(g); n++;
 		}
 		for (let i = this.queue.length - 1; i > 0; i--) { const j = Math.random() * (i + 1) | 0; [this.queue[i], this.queue[j]] = [this.queue[j], this.queue[i]]; }
-		this.full = n > 0;
+		this.total = n; this.full = n > 0;
 		this._sync();
 	}
 	_syncPieces() {
@@ -96,48 +104,52 @@ export class Box {
 			this.board._apply(g);
 		}
 	}
+	// the tip at which the box lets go: a full one early, an emptying one later
+	get pourDeg() { return POUR_EMPTY_DEG - (POUR_EMPTY_DEG - POUR_FULL_DEG) * (this.total ? this.queue.length / this.total : 0); }
 
 	// ---- the things ------------------------------------------------------------------------------------
 	nearest(pt, max) {
 		const { w, h, lidW, lidH } = BOX;
 		const db = boxDistance(pt, this.body.pos, this.body.quat, new THREE.Vector3(0, h / 2, 0), new THREE.Vector3(w / 2, h / 2, w / 2));
-		const dl = boxDistance(pt, this.lid.pos, this.lid.quat, new THREE.Vector3(), new THREE.Vector3(lidW / 2, lidH / 2, lidW / 2));
+		const dl = boxDistance(pt, this.lid.pos, this.lid.quat, new THREE.Vector3(0, lidH / 2, 0), new THREE.Vector3(lidW / 2, lidH / 2, lidW / 2));
 		const lidOk = !this.lid.held, bodyOk = !this.body.held;
 		const best = lidOk && dl <= db + 1e-6 ? [dl, this.lid] : bodyOk ? [db, this.body] : null;
 		return best && best[0] < max ? { dist: best[0], thing: best[1] } : null;
 	}
 	get tilt() { return Math.acos(Math.max(-1, Math.min(1, _v.copy(UP).applyQuaternion(this.body.quat).y))) * 180 / Math.PI; }
+	lidUp(t = this.lid) { return _v.copy(UP).applyQuaternion(t.quat).y; }   // < 0: turned over, the photo up
 
 	// nothing goes through the table
 	_clamp(t) {
+		const [w, h] = t.kind === 'body' ? [BOX.w, BOX.h] : [BOX.lidW, BOX.lidH];
 		let lift = 0;
-		const pts = t.kind === 'body' ? [[-1, 0, -1], [1, 0, -1], [-1, 0, 1], [1, 0, 1], [-1, 1, -1], [1, 1, -1], [-1, 1, 1], [1, 1, 1]].map(([x, y, z]) => [x * BOX.w / 2, y * BOX.h, z * BOX.w / 2])
-			: [[-1, -1, -1], [1, -1, -1], [-1, -1, 1], [1, -1, 1], [-1, 1, 1], [1, 1, 1]].map(([x, y, z]) => [x * BOX.lidW / 2, y * BOX.lidH / 2, z * BOX.lidW / 2]);
 		_m.compose(t.pos, t.quat, _one);
-		for (const p of pts) lift = Math.max(lift, -_v.set(...p).applyMatrix4(_m).y);
+		for (const x of [-1, 1]) for (const y of [0, 1]) for (const z of [-1, 1]) lift = Math.max(lift, -_v.set(x * w / 2, y * h, z * w / 2).applyMatrix4(_m).y);
 		t.pos.y += lift;
 	}
 	_release(t) {
 		t.held = false; t.vy = 0;
 		if (t.kind === 'lid') {
-			// near the open top, roughly flat: back on
+			// turned over, near the top of the box, level enough: back on
 			_m.compose(this.body.pos, this.body.quat, _one).invert();
 			const l = _v.copy(t.pos).applyMatrix4(_m);
-			const up = new THREE.Vector3().copy(UP).applyQuaternion(t.quat).y;
-			if (Math.abs(l.x) < 0.035 && Math.abs(l.z) < 0.035 && l.y > BOX.h && l.y < BOX.h + 0.05 && up > 0.8) {
+			if (Math.abs(l.x) < 0.035 && Math.abs(l.z) < 0.035 && Math.abs(l.y - (BOX.h + BOX.wall)) < 0.05 && this.lidUp(t) < -0.8) {
 				t.attached = true; t.motion = { type: 'attach', t: 0, p0: t.pos.clone(), q0: t.quat.clone() };
 				this.onEvent && this.onEvent('lid-on');
 				return;
 			}
-			t.motion = { type: 'settle', q: yawOnly(t.quat), rest: this._lidRest(t) };
+			// elsewhere: flat as it is (open side up or turned over), on the table or on the box's rim
+			const over = this.lidUp(t) < 0;
+			t.motion = { type: 'settle', q: over ? yawOnly(t.quat).multiply(FLIP_X) : yawOnly(t.quat), rest: this._lidRest(t, over) };
 		} else {
 			t.motion = { type: 'settle', q: yawOnly(t.quat), rest: 0 };
 		}
 	}
-	_lidRest(t) { // on the table, or on the box's walls where it is above them
+	_lidRest(t, over) {
+		const own = over ? BOX.lidH : 0;               // the origin is the floor's underside: turned over, it is a lid-height up
 		_m.compose(this.body.pos, this.body.quat, _one).invert();
 		const l = _v.copy(t.pos).applyMatrix4(_m);
-		return Math.abs(l.x) < BOX.w / 2 + 0.005 && Math.abs(l.z) < BOX.w / 2 + 0.005 && l.y > BOX.h - 0.01 ? this.body.pos.y + BOX.h + BOX.lidH / 2 : BOX.lidH / 2;
+		return Math.abs(l.x) < BOX.w / 2 + 0.005 && Math.abs(l.z) < BOX.w / 2 + 0.005 && l.y > BOX.h - 0.01 ? this.body.pos.y + BOX.h + own : own;
 	}
 
 	// ---- the frame ---------------------------------------------------------------------------------------------
@@ -156,29 +168,29 @@ export class Box {
 				if (m.t >= 1) t.motion = null;
 			}
 		}
-		this._sync(true);
+		this._sync();
 		// velocity of the box (the pieces leave with it)
 		if (this._last) this.vel.copy(this.body.pos).sub(this._last).divideScalar(Math.max(dt, 1e-3));
 		this._last = this.body.pos.clone();
-		if (this.full && this.body.held && !this.lid.attached && this.tilt > POUR_DEG) this._pour(dt);
+		if (this.full && this.body.held && !this.lid.attached && this.tilt > this.pourDeg) this._pour(dt);
 	}
-	_sync(fromUpdate) {
+	_sync() {
 		const L = this.lid;
 		if (L.attached) {
-			_m.compose(this.body.pos, this.body.quat, _one);
-			_m2.compose(_v.set(0, BOX.h + BOX.lidH / 2, 0), _q.identity(), _one);
-			_m.multiply(_m2).decompose(_v, _q, new THREE.Vector3());
+			const p = new THREE.Vector3(), q = new THREE.Quaternion();
+			this._lidOn(p, q);
 			if (L.motion && L.motion.type === 'attach') {
 				const e = L.motion.t * L.motion.t * (3 - 2 * L.motion.t);
-				L.pos.copy(L.motion.p0).lerp(_v, e); L.quat.copy(L.motion.q0).slerp(_q, e);
-			} else { L.pos.copy(_v); L.quat.copy(_q); }
+				L.pos.copy(L.motion.p0).lerp(p, e); L.quat.copy(L.motion.q0).slerp(q, e);
+			} else { L.pos.copy(p); L.quat.copy(q); }
 		}
 		this.bodyObj.position.copy(this.body.pos); this.bodyObj.quaternion.copy(this.body.quat);
 		this.lidObj.position.copy(L.pos); this.lidObj.quaternion.copy(L.quat);
 		if (this.full) this._syncPieces();
 	}
 	_pour(dt) {
-		this.acc += POUR_RATE * dt;
+		// the further past the tip, the faster it runs
+		this.acc += Math.min(120, POUR_RATE + 2.5 * (this.tilt - this.pourDeg)) * dt;
 		// the mouth: the lowest of the four top edges' midpoints, and the way out
 		let mouth = null, out = null;
 		_m.compose(this.body.pos, this.body.quat, _one);

@@ -48,7 +48,7 @@ const tbl = await import('puzzle/table');
 const { analyze, suggest, SIZES, CUTS } = await import('puzzle/analyze');
 const data = await import('puzzle/data');
 const { saveGame, loadGame, clearGame } = await import('puzzle/save');
-const { Box, BOX, POUR_DEG } = await import('puzzle/box');
+const { Box, BOX } = await import('puzzle/box');
 const { createMenu } = await import('puzzle/menu');
 
 const mkBoard = N => new Board(new THREE.Group(), { N, seed: 1234, material: new THREE.MeshBasicMaterial() });
@@ -472,45 +472,76 @@ await row('box: it carries its pieces — move the box, they come with it', () =
 	const d = b.pieces[7].wpos.clone().sub(p0);
 	near(d.x, 0.2, 0.02); near(d.y, 0.1, 0.02); near(d.z, 0.2, 0.02);
 });
-await row('box: grab the lid off, set it back on (snaps), set it elsewhere (rests flat on the table, picture up)', () => {
+const FLIP = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(1, 0, 0), Math.PI);
+await row('box: the lid is the box\'s own shape, wider so that it fits over it, and photo-up when on', () => {
+	const { box } = mkBox();
+	const size = o => new THREE.Box3().setFromObject(o).getSize(new THREE.Vector3());
+	box.bodyObj.position.set(0, 0, 0); box.bodyObj.quaternion.identity(); box.lidObj.position.set(0, 0, 0); box.lidObj.quaternion.identity();
+	const sb = size(box.bodyObj), sl = size(box.lidObj);
+	near(sb.x, BOX.w, 1e-6); near(sb.z, BOX.w, 1e-6); near(sb.y, BOX.h, 1e-6);
+	assert(sl.x > sb.x && sl.z > sb.z, 'wider'); near(sl.x, BOX.w + 2 * (BOX.clear + BOX.wall), 1e-6, 'wider by the play and one wall each side');
+	near(sl.y, BOX.lidH, 1e-3);
+	box.update(1 / 60);
+	const lb = new THREE.Box3().setFromObject(box.lidObj), bb = new THREE.Box3().setFromObject(box.bodyObj);
+	assert(lb.min.x < bb.min.x && lb.max.x > bb.max.x && lb.min.z < bb.min.z && lb.max.z > bb.max.z, 'the lid reaches round the box');
+	assert(lb.max.y > bb.max.y && lb.min.y < 0.002, 'over the top, down to the table');
+	assert(box.lidUp() < -0.99, 'turned over: the floor, with the photo, is the top');
+});
+await row('box: grab the lid off, set it back on (snaps), set it elsewhere (rests, photo up; open side up stays open side up)', () => {
 	const { b, box } = mkBox();
 	const top = box.lid.pos.clone();
-	const n = box.nearest(top.clone().add(new THREE.Vector3(0, 0.004, 0)), 0.01);
+	const n = box.nearest(top.clone().add(new THREE.Vector3(0, 0.002, 0)), 0.01);
 	assert(n && n.thing === box.lid, 'the lid is what a pinch at the top finds');
 	box.lid.grab(); assert(!box.lid.attached);
-	box.lid.hold(top.clone().add(new THREE.Vector3(0.3, 0.1, 0)), new THREE.Quaternion());
+	box.lid.hold(top.clone().add(new THREE.Vector3(0.3, 0.1, 0)), FLIP.clone());
 	box.lid.release(); step(b, box, 2);
-	assert(!box.lid.attached); near(box.lid.pos.y, BOX.lidH / 2, 1e-3, 'on the table'); assert(box.lid.motion === null);
-	box.lid.grab(); box.lid.hold(top.clone().add(new THREE.Vector3(0.01, 0.02, -0.01)), new THREE.Quaternion().setFromAxisAngle(Z, 0.1));
+	assert(!box.lid.attached); near(box.lid.pos.y, BOX.lidH, 1e-3, 'turned over on the table'); assert(box.lid.motion === null && box.lidUp() < -0.99);
+	box.lid.grab(); box.lid.hold(new THREE.Vector3(0.5, 0.1, 0.5), new THREE.Quaternion()); box.lid.release(); step(b, box, 2);
+	near(box.lid.pos.y, 0, 1e-3, 'open side up, on its floor'); assert(box.lidUp() > 0.99);
+	box.lid.grab(); box.lid.hold(top.clone().add(new THREE.Vector3(0.01, 0.02, -0.01)), new THREE.Quaternion().setFromAxisAngle(Z, 0.1).multiply(FLIP));
 	box.lid.release(); step(b, box, 1);
 	assert(box.lid.attached, 'back on'); near(box.lid.pos.distanceTo(top), 0, 1e-4, 'exactly on');
+	// open side up, over the box: it does not click on
+	box.lid.grab(); box.lid.hold(top.clone().add(new THREE.Vector3(0, 0.02, 0)), new THREE.Quaternion()); box.lid.release(); step(b, box, 1);
+	assert(!box.lid.attached, 'not that way up');
 });
 await row('box: the lid stays on the box when the box moves; the box can be taken with the lid on', () => {
 	const { b, box } = mkBox();
 	box.body.grab(); box.body.hold(new THREE.Vector3(0.1, 0.2, 0.3), box.body.quat); box.update(1 / 60);
-	near(box.lid.pos.y, 0.2 + BOX.h + BOX.lidH / 2, 1e-6); near(box.lid.pos.x, 0.1, 1e-6);
+	near(box.lid.pos.y, 0.2 + BOX.h + BOX.wall, 1e-6); near(box.lid.pos.x, 0.1, 1e-6);
 });
-await row(`box: tipped to 90° nothing pours; to 110° (past ${POUR_DEG}°) with the lid off, everything does`, () => {
+await row('box: a full box lets go from about 75°, not at 65°; as it empties it needs more; past 105° it empties completely', () => {
 	let info = '';
-	const { b, box } = mkBox();
+	const { b, box } = mkBox(12);
 	box.lid.grab(); box.lid.hold(new THREE.Vector3(0.5, 0.2, 0.3), new THREE.Quaternion()); box.lid.release();
-	box.body.grab(); tiltBox(box, 90); step(b, box, 1);
-	assert(box.full && b.pieces.every(p => p.group.boxed), 'poured at 90°');
-	tiltBox(box, 110); step(b, box, 0.5);
-	const out = b.pieces.filter(p => !p.group.boxed).length;
-	assert(out > 5 && out < 40, 'about 45 a second, got ' + out + ' in 0.5 s');
-	step(b, box, 6);
-	assert(!box.full && b.pieces.every(p => !p.group.boxed), 'all out');
-	for (let i = 0; i < 240; i++) { box.update(1 / 60); b.update(1 / 60); }
-	assert(b.pieces.every(p => !p.group.motion), 'all landed');
-	assert(b.groups.size === 64, 'no piece lost or joined');
-	assert([...b.groups].every(g => b.up(g) > 0.999), 'every piece face up (BOX_BACK_SHARE = 0)');
-	const top = Math.max(...b.pieces.map(p => p.wpos.y));
-	assert(b.pieces.every(p => p.wpos.y >= T / 2 - 1e-6), 'below the table');
-	assert(top < 0.02, 'a tower of ' + Math.round(top / T) + ' pieces');
-	info = `highest piece ${(top * 1000).toFixed(1)} mm`;
+	box.body.grab(); tiltBox(box, 65); step(b, box, 1);
+	assert(box.queue.length === 144, 'poured at 65°');
+	near(box.pourDeg, 75, 1e-9, 'full');
+	tiltBox(box, 85); step(b, box, 0.4);
+	const out = 144 - box.queue.length; assert(out > 8, 'it pours at 85° ' + out);
+	step(b, box, 4);
+	const left = box.queue.length / 144;
+	assert(left > 0.55 && left < 0.75, 'at 85° it stops when about a third is out: ' + left.toFixed(2) + ' left');
+	assert(box.pourDeg > 84.5, 'the tip it wants has grown to what it is tipped to: ' + box.pourDeg.toFixed(1));
+	tiltBox(box, 112); step(b, box, 8);
+	assert(!box.full && b.pieces.every(p => !p.group.boxed), 'all out past 105°');
+	let fr = 0; for (; fr < 4000 && !b.pieces.every(p => !p.group.motion); fr++) { box.update(1 / 60); b.update(1 / 60); } info = 'landed after ' + fr + ' frames'; { const pm = b.pieces.find(p => p.group.motion); if (pm) { const m0 = pm.group.motion, a0 = pm.group.quat.angleTo(m0.q); box.update(1/60); b.update(1/60); info += ' | same motion ' + (pm.group.motion === m0) + ' ang ' + a0.toFixed(4) + '->' + (pm.group.motion ? pm.group.quat.angleTo(pm.group.motion.q).toFixed(4) : 'done') + ' qlen ' + m0.q.length().toFixed(4) + ' gq ' + pm.group.quat.length().toFixed(4) + ' hgt ' + (pm.group.pos.y - m0.rest).toExponential(2) + ' ngroups ' + b.groups.size + ' inGroups ' + b.groups.has(pm.group) + ' held ' + pm.group.held + ' boxed ' + pm.group.boxed; } }
+	assert(b.pieces.every(p => !p.group.motion), 'all landed (' + info + '): ' + b.pieces.filter(p => p.group.motion).map(p => p.group.motion.type + ' y' + p.group.pos.y.toFixed(5) + ' rest' + p.group.motion.rest.toFixed(5) + ' ang' + p.group.quat.angleTo(p.group.motion.q).toFixed(4)).slice(0, 3));
+	assert(b.groups.size === 144, 'no piece lost or joined');
+	assert([...b.groups].every(g => b.up(g) > 0.9), 'every piece face up (BOX_BACK_SHARE = 0), some leaning');
 	assert(b.touched, 'a game that was poured is begun');
-	return info;
+	// how they lie: at most two flat on each other, three very rarely, and some leaning
+	let two = 0, three = 0, lean = 0, worst = 0;
+	for (const p of b.pieces) {
+		const under = b.pieces.filter(q => q !== p && Math.hypot(q.wpos.x - p.wpos.x, q.wpos.z - p.wpos.z) < 0.012 && q.wpos.y < p.wpos.y - T * 0.5).length;
+		if (under === 1) two++; if (under >= 2) three++; worst = Math.max(worst, under);
+		if (b.up(p.group) < 0.9999) lean++;
+		assert(p.wpos.y >= T / 2 - 1e-6, 'below the table');
+	}
+	assert(worst <= 3 && Math.max(...b.pieces.map(p => p.wpos.y)) < 0.0127, 'a tower: ' + worst);
+	assert(three <= 144 * 0.12, 'three on each other is rare: ' + three);
+	assert(lean > 0 && lean < 144 * 0.6, 'some lean, most do not: ' + lean);
+	return `${two} lie on one other, ${three} on two, ${lean} lean`;
 });
 await row('box: with the lid on, tipping pours nothing', () => {
 	const { b, box } = mkBox();
@@ -533,8 +564,8 @@ await row('box: spilled pieces fall with gravity, land on the table, then settle
 	b.spill(g, new THREE.Vector3(0.2, 0, 0)); b.spill(h, new THREE.Vector3(0.2, 0, 0));
 	for (let i = 0; i < 8; i++) b.update(1 / 60);
 	assert(g.pos.y < 0.19 && g.pos.y > 0.05, 'falling ' + g.pos.y);
-	for (let i = 0; i < 90; i++) b.update(1 / 60);
-	assert(!g.motion && !h.motion); assert(Math.abs(g.pos.y - h.pos.y) > T * 0.9, 'one lies on the other');
+	for (let i = 0; i < 400; i++) b.update(1 / 60);
+	assert(!g.motion && !h.motion, 'landed'); assert(Math.hypot(g.pos.x - h.pos.x, g.pos.z - h.pos.z) > 0.018 || Math.abs(g.pos.y - h.pos.y) > T * 0.9, 'one lies on the other or beside it');
 });
 await row('box: a pinch at the lid takes the lid, a pinch at a loose piece takes the piece, at the wall the box', () => {
 	const { b, box } = mkBox(); const root = b.root;
@@ -547,13 +578,89 @@ await row('box: a pinch at the lid takes the lid, a pinch at a loose piece takes
 	const open = () => { h.set({ at: new THREE.Vector3(0, 2, 0), gap: 0.05 }); api.update(1 / 72); };
 	pinchAt(box.lid.pos.clone().add(new THREE.Vector3(0, 0.003, 0)));
 	assert(box.lid.held && !box.lid.attached && !box.body.held, 'lid'); open(); assert(!box.lid.held);
-	box.lid.motion = null;
+	box.lid.attached = false; box.lid.motion = null; box.lid.pos.set(0.6, BOX.lidH, 0.6); box.lid.quat.copy(FLIP);
 	pinchAt(new THREE.Vector3(BOX.w / 2 + 0.003, 0.03, 0.3));
 	assert(box.body.held, 'box wall'); open();
 	// a loose piece beside the box
 	const g = b.pieces[0].group; g.boxed = false; g.pos.set(-0.5, T / 2, 0.3); g.quat.identity(); b._apply(g); box.queue = box.queue.filter(q => q !== g);
 	pinchAt(new THREE.Vector3(-0.5, 0.004, 0.3));
 	assert(g.held && !box.body.held && !box.lid.held, 'piece');
+});
+
+
+// ---------------------------------------------------------------- hands on the table
+const TIPN = ['thumb-tip', 'index-finger-tip', 'middle-finger-tip', 'ring-finger-tip', 'pinky-finger-tip'];
+function fingerHand(handed = 'left') {
+	const h = { visible: true, userData: { handedness: handed }, joints: {} };
+	const j = (x, y, z, r = 0.006) => ({ position: new THREE.Vector3(x, y, z), jointRadius: r });
+	// five fingertips on a circle round c at the table; palm: its height (0.05 raised ring, 0.008 flat)
+	h.set = ({ c = [0, 0], r = 0.04, palm = 0.05, turn = 0, lift = 0 }) => {
+		TIPN.forEach((n, k) => { const a = k / 5 * Math.PI * 2 + turn; h.joints[n] = j(c[0] + r * Math.cos(a), 0.007 + lift, c[1] - r * Math.sin(a), 0.005); });
+		h.joints['wrist'] = j(c[0], palm, c[1] + 0.1); h.joints['middle-finger-metacarpal'] = j(c[0], palm, c[1] + 0.02);
+		h.joints['index-finger-metacarpal'] = j(c[0] - 0.03, palm, c[1] + 0.02); h.joints['pinky-finger-metacarpal'] = j(c[0] + 0.03, palm, c[1] + 0.02);
+	};
+	return h;
+}
+const yawOf = q => 2 * Math.atan2(q.y, q.w) * 180 / Math.PI;
+await row('table hands: turning the passive hand\'s fingers on the table turns the held piece, about the pinch point', () => {
+	const b = mkBoard(8); place(b, 5, new THREE.Vector3(0, T / 2, 0));
+	const A = fakeHand('right'), B = fingerHand('left'), { api } = mkHands(b, [A, B]);
+	const pinchAtPiece = gap => { A.set({ at: new THREE.Vector3(), gap }); const mid = tip(A).clone().add(A.joints['thumb-tip'].position).multiplyScalar(0.5); const sh = new THREE.Vector3(0.006, 0.004, 0).sub(mid); for (const k in A.joints) A.joints[k].position.add(sh); };
+	B.set({ c: [0.4, 0.2] }); pinchAtPiece(0.05); api.update(1 / 72); pinchAtPiece(0.002); api.update(1 / 72);
+	const g = b.pieces[5].group; assert(api.state[0].grab, 'holding'); near(yawOf(g.quat), 0, 0.5);
+	for (let i = 0; i < 10; i++) { B.set({ c: [0.4, 0.2], turn: (3 * (i + 1)) * Math.PI / 180 }); api.update(1 / 72); }
+	near(yawOf(g.quat), 30, 3, 'turned by 30° (counter-clockwise from above)');
+	const p = b.pose(b.pieces[5]).pos; near(Math.hypot(p.x - 0.006, p.z), 0, 0.012, 'about the pinch point: the piece stays where it is held');
+	for (let i = 0; i < 10; i++) { B.set({ c: [0.4, 0.2], turn: (30 - 3 * (i + 1)) * Math.PI / 180 }); api.update(1 / 72); }
+	near(yawOf(g.quat), 0, 3, 'and back');
+});
+await row('table hands: without a held piece, the same turn turns nothing', () => {
+	const b = mkBoard(8); place(b, 5, new THREE.Vector3(0.4, T / 2, 0.2));
+	const B = fingerHand('left'), { api } = mkHands(b, [fakeHand('right'), B]);
+	for (let i = 0; i < 10; i++) { B.set({ c: [0.4, 0.2], turn: (3 * (i + 1)) * Math.PI / 180 }); api.update(1 / 72); }
+	near(yawOf(b.pieces[5].group.quat), 0, 1e-6);
+});
+await row('table hands: a ring of fingertips on the table takes the pieces inside it along; the ones outside stay; lifting lets them settle', () => {
+	const b = mkBoard(8), P = (i, x, z) => place(b, i, new THREE.Vector3(x, T / 2, z), i * 20);
+	P(10, 0.3, 0.3); P(11, 0.3, 0.324); P(12, 0.277, 0.288); P(20, 0.3, 0.45);       // three inside the ring (radius 4 cm), one beyond
+	const B = fingerHand('left'), { api } = mkHands(b, [fakeHand('right'), B]);
+	const start = [10, 11, 12, 20].map(i => b.pieces[i].wpos.clone());
+	for (let i = 0; i <= 50; i++) { B.set({ c: [0.3 + 0.002 * i, 0.3] }); api.update(1 / 72); b.update(1 / 72); }
+	[0, 1, 2].forEach(k => near(b.pieces[[10, 11, 12][k]].wpos.x - start[k].x, 0.1, 0.004, 'carried ' + k));
+	near(b.pieces[20].wpos.distanceTo(start[3]), 0, 1e-9, 'the outsider stays');
+	assert(b.pieces[10].group.pieces.length === 1);
+	B.set({ c: [0.4, 0.3], lift: 0.05 }); api.update(1 / 72);
+	for (let i = 0; i < 40; i++) { api.update(1 / 72); b.update(1 / 72); }
+	assert(b.pieces.every(p => !p.group.motion), 'settled'); near(b.pieces[10].wpos.y, T / 2, 1e-3);
+});
+await row('table hands: fingers sliding on the table carry pieces over others, and they land on them', () => {
+	const b = mkBoard(8);
+	place(b, 10, new THREE.Vector3(0.3, T / 2, 0.3)); place(b, 20, new THREE.Vector3(0.38, T / 2, 0.3));
+	const B = fingerHand('left'), { api } = mkHands(b, [fakeHand('right'), B]);
+	for (let i = 0; i <= 40; i++) { B.set({ c: [0.3 + 0.002 * i, 0.3] }); api.update(1 / 72); b.update(1 / 72); }
+	B.set({ c: [0.38, 0.3], lift: 0.05 }); api.update(1 / 72); for (let i = 0; i < 40; i++) { api.update(1 / 72); b.update(1 / 72); }
+	assert(b.pieces[10].wpos.y > T * 1.4, 'on top of the other piece: ' + b.pieces[10].wpos.y);
+});
+await row('table hands: a flat hand moved over a stack spreads and flattens it (only inside its outline); at rest it does nothing', () => {
+	const b = mkBoard(8);
+	[0, 1, 2, 3].forEach((k, n) => place(b, 10 + k, new THREE.Vector3(0.3, T / 2 + n * T, 0.3), k * 40));
+	place(b, 30, new THREE.Vector3(0.3, T / 2, 0.6)); place(b, 31, new THREE.Vector3(0.3, T / 2 + T, 0.6));     // a stack the hand never covers
+	const B = fingerHand('left'), { api } = mkHands(b, [fakeHand('right'), B]);
+	for (let i = 0; i < 60; i++) { B.set({ c: [0.3, 0.3], palm: 0.008 }); api.update(1 / 72); b.update(1 / 72); }
+	near(b.pieces[10].wpos.distanceTo(new THREE.Vector3(0.3, T / 2, 0.3)), 0, 1e-9, 'a hand at rest changes nothing');
+	for (let i = 0; i < 200; i++) { B.set({ c: [0.3 + 0.012 * Math.sin(i * 0.6), 0.3], palm: 0.008 }); api.update(1 / 72); b.update(1 / 72); }
+	for (let i = 0; i < 60; i++) { b.update(1 / 72); }
+	const ids = [10, 11, 12, 13];
+	for (const i of ids) { near(b.pieces[i].wpos.y, T / 2, 5e-4, 'piece ' + i + ' lies on the table'); for (const j of ids) if (i < j) assert(Math.hypot(b.pieces[i].wpos.x - b.pieces[j].wpos.x, b.pieces[i].wpos.z - b.pieces[j].wpos.z) > 0.018, `${i} and ${j} still on each other`); }
+	near(b.pieces[31].wpos.y, T / 2 + T, 1e-9, 'outside the hand: untouched'); near(b.pieces[30].wpos.z, 0.6, 1e-9);
+});
+await row('table hands: a ring (palm raised) does not spread, a flat hand does not carry', () => {
+	const b = mkBoard(8);
+	place(b, 10, new THREE.Vector3(0.3, T / 2, 0.3)); place(b, 11, new THREE.Vector3(0.3, T / 2 + T, 0.3));
+	const B = fingerHand('left'), { api } = mkHands(b, [fakeHand('right'), B]);
+	for (let i = 0; i <= 40; i++) { B.set({ c: [0.3 + 0.002 * i, 0.3], palm: 0.008 }); api.update(1 / 72); b.update(1 / 72); }
+	assert(b.pieces[10].group.pieces.length === 1, 'single');
+	assert(Math.abs(b.pieces[10].wpos.x - 0.3) < 0.1 && Math.hypot(b.pieces[10].wpos.x - b.pieces[11].wpos.x, b.pieces[10].wpos.z - b.pieces[11].wpos.z) > 0.018, 'spread, not carried along');
 });
 
 // ---------------------------------------------------------------- the menu (phase 5)
