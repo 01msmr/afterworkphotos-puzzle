@@ -11,10 +11,11 @@ import { sound } from 'puzzle/sound';
 import { lineText, textWidth, fontReady, disposeLetters } from 'puzzle/letters';
 import { isValid, joint, pinchDistance } from 'puzzle/hands';
 
-export function createSettings({ getSize, setSize, start, hint, getHints = () => 0, canHint = () => true, quit, sizes = [8, 12, 16] }) {
+export function createSettings({ getSize, setSize, start, browse, hint, getHints = () => 0, canHint = () => true, quit, sizes = [8, 12, 16] }) {
 	return [
 		{ key: 'size', label: 'pieceCount', options: sizes.map(n => ({ v: n, text: String(n * n) })), get: getSize, set: setSize },
 		{ key: 'start', label: 'startBtn', kind: 'button', options: [{ v: 'go', text: () => t('startBtn') }], get: () => null, set: () => start && start() },
+		{ key: 'browse', label: 'chooseBtn', kind: 'button', style: 'ghost', options: [{ v: 'browse', text: '' }], get: () => null, set: () => browse && browse() },
 		{ key: 'hint', label: 'hint', kind: 'button', style: 'pill', options: [{ v: 'hint', text: () => `${t('hint')} · ${getHints()}` }], get: () => null, set: () => hint && hint(), disabled: () => !canHint() },
 		{ key: 'quit', label: 'quit', kind: 'button', style: 'stop', options: [{ v: 'quit', text: '' }], get: () => null, set: () => quit && quit() },
 		{ key: 'lang', label: 'language', kind: 'toggle', options: [{ v: 'de', text: 'DE' }, { v: 'en', text: 'EN' }], get: getLang, set: setLang },
@@ -37,7 +38,7 @@ const INK = '#f1ebe0', MUTE = '#cbc4b6', GOLD = '#ffcf5a';
 export class ChoicePanel {
 	constructor({ settings, width, height, em, inactive = 0.46, captions = false, capEm = em * 0.5, align = 'left', decor = null, gapAfter = {}, vertical = false }) {
 		this.gapAfter = gapAfter; this.vertical = vertical;   // vertical: the options one under the other
-		this.f0 = settings.length === 1 && settings[0].style === 'stop' ? 1 : 0;   // a lone round button fills its panel
+		this.f0 = settings.length === 1 && (settings[0].style === 'stop' || settings[0].style === 'ghost') ? 1 : 0;   // a lone round button fills its panel
 		this.settings = settings; this.W = width; this.H = height; this.em0 = em; this.inactive = inactive; this.captions = captions;
 		this.capEm0 = capEm; this.align = align; this.decor = decor;
 		this.group = new THREE.Group();
@@ -72,7 +73,7 @@ export class ChoicePanel {
 				slots.push({ setting: s, v: null, o: cur, x0: x, w, str }); x += w;
 				return;
 			}
-			if (s.style === 'stop') { const w = this.f0 ? this.W : 1.8 * em0; slots.push({ setting: s, v: s.options[0].v, o: s.options[0], x0: x, w, str: '' }); x += w; return; }
+			if (s.style === 'stop' || s.style === 'ghost') { const w = this.f0 ? this.W : 1.8 * em0; slots.push({ setting: s, v: s.options[0].v, o: s.options[0], x0: x, w, str: '' }); x += w; return; }
 			for (const o of s.options) {
 				const str = optionText(o), w = Math.max(tw(str, em0), tw(str, em0 * inactive)) + (isButton(s) ? 0.9 : 0.45) * em0;
 				slots.push({ setting: s, v: o.v, o, x0: x, w, str }); x += w;
@@ -100,6 +101,10 @@ export class ChoicePanel {
 				g.strokeStyle = hov ? GOLD : INK; g.fillStyle = hov ? 'rgba(255,207,90,.28)' : 'rgba(255,255,255,.1)'; g.lineWidth = Math.max(2, this.em * k * 0.07);
 				g.beginPath(); g.roundRect(x - w / 2, ym - h / 2, w, h, h / 2); g.fill(); g.stroke();
 				if (sound) drawSpeaker(g, x, ym, h * 0.46, on ? GOLD : INK, on); else { g.fillStyle = GOLD; g.font = `700 ${Math.round(this.em * 0.85 * k)}px system-ui, sans-serif`; g.fillText(s.str, x, ym); }
+				continue;
+			}
+			if (isButton(s.setting) && s.setting.style === 'ghost') {   // an invisible hit area over the printed title: a gold underline when touched
+				if (hov || this.pressT > 0) { g.fillStyle = GOLD; g.fillRect(x - s.w * k * 0.46, ym + this.H * k * 0.36, s.w * k * 0.92, Math.max(3, this.H * k * 0.06)); }
 				continue;
 			}
 			if (isButton(s.setting) && s.setting.style === 'stop') {   // quit: a small dark circle with a stop square

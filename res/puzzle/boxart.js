@@ -19,6 +19,26 @@ export function paintField(g, W, H, step) {
 		g.beginPath(); g.arc(cx, cy, step * 0.46, 0, Math.PI * 2); g.stroke();
 	}
 }
+// a small box in perspective with the real proportions (BOX.w x BOX.w x BOX.h), turned a little, seen from above, white
+function drawMiniBox(g, cx, cy, size, yaw = 0.5, tilt = 0.62, D = 4) {
+	const h = (BOX.h + BOX.wall) / BOX.w, cy_ = Math.cos(yaw), sy = Math.sin(yaw), ct = Math.cos(tilt), st = Math.sin(tilt);
+	const rot = (x, y, z) => { const x1 = x * cy_ + z * sy, z1 = -x * sy + z * cy_; return [x1, y * ct - z1 * st, y * st + z1 * ct]; };
+	const pt = (x, y, z) => { const [a, b, c] = rot(x, y - h / 2, z), f = D / (D - c); return [a * f, -b * f]; };
+	const faces = [[[0, 1, 0], [[-.5, h, -.5], [.5, h, -.5], [.5, h, .5], [-.5, h, .5]], 1],
+		[[0, 0, 1], [[-.5, 0, .5], [.5, 0, .5], [.5, h, .5], [-.5, h, .5]], 0.86],
+		[[1, 0, 0], [[.5, 0, .5], [.5, 0, -.5], [.5, h, -.5], [.5, h, .5]], 0.7],
+		[[0, 0, -1], [[.5, 0, -.5], [-.5, 0, -.5], [-.5, h, -.5], [.5, h, -.5]], 0.86],
+		[[-1, 0, 0], [[-.5, 0, -.5], [-.5, 0, .5], [-.5, h, .5], [-.5, h, -.5]], 0.7]];
+	const all = faces.flatMap(f => f[1].map(v => pt(...v))), xs = all.map(v => v[0]), ys = all.map(v => v[1]);
+	const sc = size / Math.max(Math.max(...xs) - Math.min(...xs), Math.max(...ys) - Math.min(...ys)), ox = cx - (Math.max(...xs) + Math.min(...xs)) / 2 * sc, oy = cy - (Math.max(...ys) + Math.min(...ys)) / 2 * sc;
+	g.save(); g.lineJoin = 'round';
+	for (const [n, vs, shade] of faces) {
+		const [, ny, nz] = rot(...n); if (n[1] === 0 && nz <= 0 || n[1] && ny <= 0) continue;   // only the faces turned to the viewer
+		g.fillStyle = `rgba(${Math.round(244 * shade)},${Math.round(239 * shade)},${Math.round(230 * shade)},.97)`;
+		g.beginPath(); vs.forEach((v, i) => { const [x, y] = pt(...v); g[i ? 'lineTo' : 'moveTo'](ox + x * sc, oy + y * sc); }); g.closePath(); g.fill();
+	}
+	g.restore();
+}
 // photo: an image to print into the frame (the choice cards); the 3D box lays its photo on as a plane instead
 export function drawArt(c, photo = null) {
 	const g = c.getContext('2d'), k = c.width / BOX.lidW;
@@ -32,11 +52,18 @@ export function drawArt(c, photo = null) {
 	const fx = (BOX.lidW / 2 + ART.photoX - half) * k, fy = (BOX.lidW / 2 + ART.photoY - half) * k;
 	g.strokeRect(fx, fy, 2 * half * k, 2 * half * k);
 	// the maker's name always on top, centred, the jigsaw-piece symbol right behind it
-	const band = fy, fs = band * 0.46, ym = band * 0.52;
+	const band = fy, fs = band * 0.38, ym = band * 0.52;
 	g.fillStyle = 'rgba(244,239,230,.96)'; g.textAlign = 'left'; g.textBaseline = 'middle'; g.font = `700 ${Math.round(fs)}px ${FAMILY}, system-ui, sans-serif`;
 	const tw = g.measureText(BRAND).width, gw = tw + fs * 1.4, x0 = (c.width - gw) / 2;   // name + symbol centred on the lid
 	g.fillText(BRAND, x0, ym);
 	drawPiece(g, x0 + tw + fs * 0.9, ym, fs * 0.95, '#ffcf5a');
+	// the "choose another puzzle" sign left of the name: a small white 3 x 3 grid of symbolic boxes
+	{ const sz = fs * 1.05, cell = sz / 3, bx = x0 - fs * 0.55 - sz, by = ym - sz / 2;
+		g.fillStyle = 'rgba(244,239,230,.96)';
+		for (let i = 0; i < 3; i++) for (let j = 0; j < 3; j++) {
+			const m = cell * 0.24;
+			if (i === 1 && j === 1) drawMiniBox(g, bx + 1.5 * cell, by + 1.5 * cell, cell * 1.4);   // the middle one, the chosen puzzle: a real box lying on the table
+			else { g.beginPath(); g.roundRect(bx + i * cell + m, by + j * cell + m, cell - 2 * m, cell - 2 * m, cell * 0.12); g.fill(); } } }
 	return c;
 }
 

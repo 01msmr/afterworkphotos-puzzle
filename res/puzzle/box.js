@@ -95,6 +95,9 @@ export class Box {
 		const capTop = -ART.photoY - half - 0.002, capBot = -hw + 0.002;
 		const caption = new ChoicePanel({ settings: by('hint', 'lang', 'sound'), width: 2 * half, height: capTop - capBot, em: 0.0072, inactive: 0.72, captions: true, capEm: 0.0048, align: 'center' });
 		plane(caption, (capTop + capBot) / 2, this.lidObj, ART.photoX);
+		// the printed title is a button too (invisible, a gold underline when touched): opens the puzzle choice
+		const band = hw + ART.photoY - half, browse = new ChoicePanel({ settings: by('browse'), width: 0.13, height: band * 0.8, em: 0.0075 });
+		plane(browse, hw - band * 0.52, this.lidObj, 0);
 		// START and stop: the same size, in the lid's corner at the player's right; only the one that is active shows
 		const R = 0.0135, cx = hw - R - 0.009, cz = -hw + R + 0.009;
 		const start = new ChoicePanel({ settings: by('start'), width: 2 * R, height: 2 * R, em: 0.0075, align: 'center' });
@@ -103,8 +106,8 @@ export class Box {
 		plane(quit, cz, this.lidObj, cx); quit.group.position.y = -0.0009;
 		// START while no game runs (the box full, or a finished one), the stop button while one does
 		start.enabled = () => !this.running; quit.enabled = () => this.running;
-		this.ui = { count, caption, start, quit };
-		this.panels = [count, caption, start, quit];
+		this.ui = { count, caption, start, quit, browse };
+		this.panels = [count, caption, start, quit, browse];
 		this.syncSettings(false);
 	}
 	// another photo on the lid

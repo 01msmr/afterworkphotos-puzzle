@@ -175,7 +175,7 @@ async function offerXR() {
 // one list (settings.js): on the box and the lid in the headset, here in the start card
 // the piece count is only chosen (N); the game starts with the START button (box, lid, start card)
 app.settings = createSettings({
-	getSize: () => N, setSize: n => select(n), start: () => { sound.unlock(); startGame(N); },
+	getSize: () => N, setSize: n => select(n), start: () => { sound.unlock(); startGame(N); }, browse: () => app.chooseInXR && app.chooseInXR(),
 	hint: () => hint(), getHints: () => (app.board ? app.board.hints : 0), canHint: () => { const b = app.board; return !!b && b.hints > 0 && !b.won && !(app.box && app.box.full); },
 	quit: () => app.xr && app.xr.end(),
 });
