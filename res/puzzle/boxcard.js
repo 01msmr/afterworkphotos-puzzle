@@ -29,12 +29,12 @@ function setup(size) {
 	wall.position.set(0, H / 2, W / 2 + 0.0035); scene.add(wall);
 	// light: sky and ground, a sun from the front left casting a soft shadow on the table
 	scene.add(new THREE.HemisphereLight(0xdfe9ff, 0x4a4038, 1.5));
-	const sun = new THREE.DirectionalLight(0xfff1de, 2.4); sun.position.set(-0.35, 0.7, 0.45); sun.castShadow = true; sun.shadow.mapSize.set(1024, 1024);
+	const sun = new THREE.DirectionalLight(0xfff1de, 2.4); sun.position.set(-0.25, 0.7, 0.55); sun.castShadow = true; sun.shadow.mapSize.set(1024, 1024);
 	const c = sun.shadow.camera; c.left = c.bottom = -0.2; c.right = c.top = 0.2; c.near = 0.1; c.far = 2; sun.shadow.radius = 5; sun.shadow.bias = -0.0005;
 	scene.add(sun, sun.target); sun.target.position.set(0, 0.02, 0);
 	const ground = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.ShadowMaterial({ opacity: 0.42 })); ground.rotation.x = -Math.PI / 2; ground.receiveShadow = true; scene.add(ground);
 	const cam = new THREE.PerspectiveCamera(24, 1, 0.05, 5);
-	cam.position.set(0.17, 0.35, 0.52); cam.lookAt(0, 0.022, 0.005);
+	cam.position.set(0.03, 0.38, 0.5); cam.lookAt(0, 0.03, 0.01);   // nearly frontal, from a little above
 	// a little reflection in the print: the same environment idea as the game's, plain here
 	R = { renderer, scene, cam, capMat, wallTex, wallC, size };
 	return R;
