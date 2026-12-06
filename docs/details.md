@@ -105,5 +105,5 @@ German and English. `?lang=` wins, else the last choice (`localStorage` `awp-puz
 - `catalog.js`: filter state over `photos.json` (years range, places), `list()`, `yearCounts()`, `onChange`.
 - `browse2d.js`: DOM overlay `#browse` — dual-grip year bar with histogram, map (`placemap.js`, `map.json` from `scripts/make_map.py`) plus dropdown for places, grid of rendered box cards.
 - `boxart.js` (shared print: brand title top, gold piece symbol, photo, frame) and `boxcard.js` (small WebGL renderer, picture side facing the viewer); `main.js` `usePhoto`/`pick` switch the puzzle photo.
-- Lid layout: brand title + piece symbol on top, photo, piece count (64/144/256) below the photo, hint/language/sound stacked at the right (`vertical` ChoicePanel), START disc centred, quit circle beside it (START only when not running, quit only when running).
+- Lid layout: brand title + piece symbol on top, photo, piece count (64/144/256) stacked at the right edge of the photo (`vertical` ChoicePanel), hint/language/sound in the caption band below the photo, START disc centred, quit circle beside it (START only when not running, quit only when running).
 - Not yet built: XR wall for photo choice (vertical in the air).

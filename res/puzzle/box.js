@@ -87,14 +87,14 @@ export class Box {
 		const by = (...keys) => settings.filter(s => keys.includes(s.key));
 		const hw = BOX.lidW / 2, half = ART.photo / 2 + ART.frame;
 		const plane = (panel, yc, parent = this.lidObj, xc = 0) => { panel.group.rotation.x = Math.PI / 2; panel.group.position.set(xc, -0.0005, yc); parent.add(panel.group); };
-		// the piece count in the band under the picture (the title with its piece symbol is printed on top)
-		const capTop = -ART.photoY - half - 0.002, capBot = -hw + 0.002;
-		const count = new ChoicePanel({ settings: by('size'), width: 2 * half, height: capTop - capBot, em: 0.0125, align: 'center' });
-		plane(count, (capTop + capBot) / 2, this.lidObj, ART.photoX);
-		// the other settings in the right margin, one under the other: hint, language, sound
+		// the piece count at the right edge of the picture, one under the other (the title with its piece symbol is printed on top)
 		const colX = (ART.photoX + half + hw) / 2;
-		const side = new ChoicePanel({ settings: by('hint', 'lang', 'sound'), width: hw - ART.photoX - half - 0.007, height: 2 * half - 0.004, em: 0.0068, vertical: true });
-		plane(side, -ART.photoY, this.lidObj, colX);
+		const count = new ChoicePanel({ settings: by('size'), width: hw - ART.photoX - half - 0.007, height: 2 * half - 0.004, em: 0.0105, vertical: true });
+		plane(count, -ART.photoY, this.lidObj, colX);
+		// caption band below the picture: hint, language, sound
+		const capTop = -ART.photoY - half - 0.002, capBot = -hw + 0.002;
+		const caption = new ChoicePanel({ settings: by('hint', 'lang', 'sound'), width: 2 * half, height: capTop - capBot, em: 0.0072, inactive: 0.72, captions: true, capEm: 0.0048, align: 'center' });
+		plane(caption, (capTop + capBot) / 2, this.lidObj, ART.photoX);
 		// START: white text in a red disc (90 % opaque, flat like the print), in the middle of the lid
 		const R = 0.0165;
 		const start = new ChoicePanel({ settings: by('start'), width: 2 * R, height: 2 * R, em: 0.0075, align: 'center' });
@@ -104,8 +104,8 @@ export class Box {
 		quit.group.rotation.x = Math.PI / 2; quit.group.position.set(R + 0.0095, -0.0005, 0); this.lidObj.add(quit.group);
 		// START while no game runs (the box full, or a finished one), the stop button while one does
 		start.enabled = () => !this.running; quit.enabled = () => this.running;
-		this.ui = { count, side, start, quit };
-		this.panels = [count, side, start, quit];
+		this.ui = { count, caption, start, quit };
+		this.panels = [count, caption, start, quit];
 		this.syncSettings(false);
 	}
 	// another photo on the lid
