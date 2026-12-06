@@ -156,6 +156,8 @@ export class Box {
 		this.panels = [header, caption, start, quit];
 		this.syncSettings(false);
 	}
+	// another photo on the lid
+	setPhoto(tex) { this.mats.photo.map = tex; this.mats.photo.needsUpdate = true; }
 	get running() { return !this.full && !!this.board && !this.board.won; }
 	_showButtons() { const u = this.ui; if (!u) return; u.start.group.visible = !this.running; u.quit.group.visible = this.running; }
 	syncSettings(animate = true) { this.panels.forEach(p => p.sync(animate)); }

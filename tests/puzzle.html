@@ -864,6 +864,28 @@ await row('settings: the hint and end buttons on the lid are pressed by a finger
 	B.set({ at: new THREE.Vector3(0.6, 1.3, 0.6), gap: 0.05 }); tipTo(snd, 0.025); poker.update(0.5); tipTo(snd, 0.004); poker.update(0.5);
 	assert(realSound.muted !== was, 'sound flipped'); realSound.setMuted(was);
 });
+const { createCatalog } = await import('puzzle/catalog');
+await row('catalog: years as a range, places as a set (none = all), newest first, place counts follow the years', () => {
+	const ph = [['a', '2016-05-01', 'X'], ['b', '2018-01-01', 'X'], ['c', '2018-06-01', 'Y'], ['d', '2024-02-02', null], ['e', '2024-03-03', 'Y']].map(([id, taken, place], n) => ({ id, taken, place, n }));
+	const c = createCatalog(ph, { X: [1, 2] });
+	assert(c.list().map(p => p.id).join('') === 'edcba' && c.lo === 2016 && c.hi === 2024 && !c.filtered, 'all, newest first');
+	c.setYears(2018, 2017); assert(c.state.from === 2017 && c.state.to === 2018 && c.list().map(p => p.id).join('') === 'cb' && c.filtered, 'a range, ends in any order');
+	assert(c.placeList().map(p => p.place + p.count).join() === 'X1,Y1', 'counts under the years only');
+	c.togglePlace('Y'); assert(c.list().map(p => p.id).join('') === 'c', 'one place'); c.togglePlace('X'); assert(c.list().length === 2, 'two places'); c.clearPlaces();
+	c.setYears(2016, 2024); c.togglePlace(''); assert(c.list().map(p => p.id).join('') === 'd', 'the unknown place is its own'); c.reset(); assert(c.list().length === 5 && !c.filtered);
+	let n = 0; const off = c.onChange(() => n++); c.togglePlace('X'); c.reset(); off(); c.reset(); assert(n === 2, 'subscribers told');
+	assert(createCatalog(ph, { X: [1, 2] }).placeList().find(p => p.place === 'X').coord[0] === 1, 'coordinates from places');
+});
+const { createBrowse2D } = await import('puzzle/browse2d');
+await row('browse (2D): the photo choice opens, lists the thumbnails, filters by years and places, picks', () => {
+	const sec = document.createElement('section'); sec.id = 'browse'; sec.hidden = true; document.body.appendChild(sec);
+	const ph = [['a', '2016-05-01', 'X'], ['b', '2018-01-01', 'X'], ['c', '2018-06-01', 'Y'], ['d', '2024-02-02', null]].map(([id, taken, place], n) => ({ id, taken, place, n, thumb: 'img/thumb/' + id + '.jpg' }));
+	const cat = createCatalog(ph, {}), picked = []; const br = createBrowse2D({ catalog: cat, onPick: p => picked.push(p.id), current: () => ph[0] });
+	br.open(); const tiles = () => sec.querySelectorAll('.tile'); assert(!sec.hidden && tiles().length === 4 && sec.querySelectorAll('.chip').length === 3, 'all tiles, a chip per place');
+	cat.setYears(2018, 2018); assert(tiles().length === 2 && sec.querySelectorAll('.chip').length === 2, 'a year: two tiles, its places');
+	sec.querySelector('.chip').click(); assert(tiles().length === 1 && cat.state.places.size === 1, 'a chip filters');
+	tiles()[0].click(); assert(picked.length === 1 && picked[0] === 'c' || picked[0] === 'b', 'picking a tile reports its photo'); sec.remove();
+});
 await row('settings: START shows while no game runs, the stop button while one does', () => {
 	const { b, box } = mkBoxS(); const { start, quit } = box.ui;
 	box.update(0.016); assert(box.full && start.group.visible && start.enabled() && !quit.group.visible && !quit.enabled(), 'box full: START');

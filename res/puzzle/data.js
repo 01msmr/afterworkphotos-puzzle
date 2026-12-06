@@ -6,8 +6,10 @@ import { locale } from 'puzzle/i18n';
 export async function loadPhotos() {
 	const r = await fetch('/photos.json');
 	if (!r.ok) throw new Error('photos.json: ' + r.status);
-	const { photos } = await r.json();
-	return photos.filter(p => !p.video); // a video is no puzzle
+	const { photos, places } = await r.json();
+	const list = photos.filter(p => !p.video); // a video is no puzzle
+	list.places = places || {};                 // place → [lat, lon] (town centres)
+	return list;
 }
 
 // ?id=<awp-id>, else the photo of the day: the newest one

@@ -17,10 +17,10 @@
 		button { font: inherit; color: inherit; background: none; border: 0; cursor: pointer; }
 		.glass { background: var(--glass); backdrop-filter: blur(18px) saturate(1.3); -webkit-backdrop-filter: blur(18px) saturate(1.3); border: 1px solid var(--line); box-shadow: 0 18px 50px rgba(0, 0, 0, .45); }
 
-		#start { position: fixed; inset: 0; display: grid; place-items: center; padding: 20px; background: radial-gradient(ellipse at 50% 40%, rgba(12, 12, 14, .35), rgba(12, 12, 14, .88)); transition: opacity .5s; }
+		#start { position: fixed; inset: 0; overflow: auto; display: grid; place-items: center; padding: 20px; background: radial-gradient(ellipse at 50% 40%, rgba(12, 12, 14, .35), rgba(12, 12, 14, .88)); transition: opacity .5s; }
 		#start.gone { opacity: 0; pointer-events: none; }
 		.card { width: min(440px, 100%); border-radius: 28px; padding: 18px; display: grid; gap: 16px; }
-		#thumb { width: 100%; aspect-ratio: 1; border-radius: 18px; display: block; background: #1a1918; box-shadow: 0 8px 30px rgba(0, 0, 0, .5); }
+		#thumb { width: 100%; max-height: 32vh; margin: 0 auto; aspect-ratio: 1; border-radius: 18px; display: block; background: #1a1918; box-shadow: 0 8px 30px rgba(0, 0, 0, .5); }
 		.eyebrow { font-size: 11px; letter-spacing: .18em; text-transform: uppercase; color: var(--mute); }
 		h1 { font-size: 26px; font-weight: 650; letter-spacing: -.01em; }
 		.sub { color: var(--mute); margin-top: 2px; }
@@ -51,6 +51,25 @@
 		.seg { display: flex; gap: 4px; }
 		.seg button { padding: 6px 14px; border-radius: 999px; border: 1px solid var(--line); font-size: 12.5px; font-weight: 650; color: var(--mute); transition: .2s; }
 		.seg button[aria-checked=true] { color: #231a08; background: var(--accent); border-color: var(--accent); }
+		#browse { position: fixed; inset: 0; z-index: 5; display: grid; grid-template-rows: auto auto 1fr; gap: 10px; padding: max(12px, env(safe-area-inset-top)) 14px 14px; background: rgba(12, 12, 14, .94); transition: opacity .3s; }
+		#browse.gone { opacity: 0; pointer-events: none; }
+		.bbar { display: flex; align-items: center; gap: 12px; padding: 10px 16px; border-radius: 18px; }
+		.bbar h2 { font-size: 17px; font-weight: 650; flex: 1; }
+		.bbar span { color: var(--mute); font-variant-numeric: tabular-nums; }
+		.bbar .ghost { padding: 6px 14px; border-radius: 999px; font-size: 13px; }
+		.bfilter { padding: 12px 16px; border-radius: 18px; display: grid; gap: 10px; }
+		.byears { display: grid; grid-template-columns: auto auto 1fr 1fr auto; gap: 10px; align-items: center; color: var(--mute); font-size: 13px; }
+		.byears b { color: var(--ink); font-variant-numeric: tabular-nums; }
+		.byears input { width: 100%; accent-color: var(--accent); }
+		.bplaces { display: flex; flex-wrap: wrap; gap: 6px; max-height: 92px; overflow: auto; }
+		.chip { padding: 4px 11px; border-radius: 999px; border: 1px solid var(--line); font-size: 12.5px; color: var(--mute); }
+		.chip small { opacity: .7; margin-left: 3px; }
+		.chip[aria-pressed=true] { color: #231a08; background: var(--accent); border-color: var(--accent); }
+		#b-grid { overflow: auto; display: grid; grid-template-columns: repeat(auto-fill, minmax(104px, 1fr)); gap: 8px; align-content: start; grid-auto-rows: max-content; color: var(--mute); }
+		.tile { aspect-ratio: 1; border-radius: 10px; overflow: hidden; background: #1a1918; position: relative; transition: transform .15s; }
+		.tile:hover { transform: scale(1.04); }
+		.tile.now { outline: 2px solid var(--accent); }
+		.tile img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; display: block; }
 		#msg { position: fixed; inset: 0; display: grid; place-items: center; color: var(--mute); text-align: center; padding: 24px; }
 	</style>
 </head>
@@ -71,10 +90,13 @@
 			<div class="go">
 				<button class="primary" id="play" data-i18n="start">Puzzle starten</button>
 				<button class="ghost" id="resume" hidden data-i18n="resume">Weiterspielen</button>
+				<button class="ghost" id="choose" data-i18n="chooseBtn">Anderes Foto wählen</button>
 			</div>
 			<p class="note" id="note" data-i18n="note">Am Tisch, in der Quest mit Handtracking — oder hier mit Maus und Finger.</p>
 		</div>
 	</section>
+
+	<section id="browse" class="gone" hidden></section>
 
 	<header id="hud" hidden>
 		<div class="pill glass"><span id="time">0:00</span><span style="opacity:.3">·</span><span id="count">0 / 0</span></div>
@@ -88,8 +110,8 @@
 	<p id="help" hidden data-i18n="help">Ziehen: Teil bewegen · Mausrad / zwei Finger: drehen · Rechtsklick / langer Druck: umdrehen</p>
 
 	<script>
-		const V = '0.1.23';
-		const modules = ['analyze', 'board', 'box', 'cut', 'data', 'hands', 'i18n', 'input2d', 'letters', 'piece', 'save', 'settings', 'sound', 'stage', 'sweep', 'table', 'win', 'xr'];
+		const V = '0.1.24';
+		const modules = ['analyze', 'board', 'box', 'browse2d', 'catalog', 'cut', 'data', 'hands', 'i18n', 'input2d', 'letters', 'piece', 'save', 'settings', 'sound', 'stage', 'sweep', 'table', 'win', 'xr'];
 		const imports = { three: '/res/vendor/three.module.js', puzzle: `/puzzle/res/puzzle/main.js?v=${V}` };
 		for (const m of modules) imports[`puzzle/${m}`] = `/puzzle/res/puzzle/${m}.js?v=${V}`;
 		const map = document.createElement('script');

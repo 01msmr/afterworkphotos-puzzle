@@ -13,6 +13,8 @@ import { winWave, headlines, createFinale } from 'puzzle/win';
 import { loadFont } from 'puzzle/letters';
 import { t, applyDom, onLang } from 'puzzle/i18n';
 import { createSettings, optionText, isButton } from 'puzzle/settings';
+import { createCatalog } from 'puzzle/catalog';
+import { createBrowse2D } from 'puzzle/browse2d';
 
 const RAIN_H = 0.4;   // START in the headset: the pieces fall from 40 cm above the table
 const $ = id => document.getElementById(id);
@@ -52,6 +54,7 @@ function startGame(n, restore, opts = {}) {
 	if (app.xr && app.xr.beforeNewGame) app.xr.beforeNewGame();
 	if (app.board) { app.board.dispose(); material.normalMap && material.normalMap.dispose(); material.dispose(); }
 	if (finale) { finale.dispose(); finale = null; }
+	for (const x of staleTex) if (x !== photoTex) x.dispose(); staleTex = [];
 	N = n;
 	material = pieceMaterial({ photo: photoTex, icon: iconTex, size: n * S });
 	const seed = restore ? restore.seed : (Math.random() * 2 ** 32) >>> 0;
@@ -200,30 +203,51 @@ onLang(() => {
 	hud(true);
 });
 
+// ---- the photo -----------------------------------------------------------------------------------------------------
+// one photo at a time: its bitmap is read (analysis, suggestion), then belongs to the texture. The texture of
+// the photo before stays until the board that wears it is gone (startGame).
+let staleTex = [];
+async function usePhoto(photo) {
+	const bm = await fetchBitmap(photoUrls(photo));
+	const a = analyze(bm);
+	app.photo = photo; app.analysis = a; bitmap = bm;
+	if (photoTex) staleTex.push(photoTex);
+	photoTex = bitmapTexture(bm, { anisotropy: maxAniso });   // the texture takes the bitmap; the analysis has already read it
+	app.photoTex = photoTex;
+	if (app.box) app.box.setPhoto(photoTex);
+	saved = await loadGame(photo.id);
+	$('resume').hidden = !saved;
+	buildStart(suggest(a));
+	if (saved && saved.N) select(saved.N);
+}
+// chosen on the screen or on the headset's wall; in the headset the new game is on the table at once, boxed
+async function pick(photo) {
+	if (app.photo && photo.id === app.photo.id && !renderer.xr.isPresenting) return;
+	try { await usePhoto(photo); } catch (e) { console.warn('photo', e); return; }
+	if (renderer.xr.isPresenting) startGame(N, undefined, { boxed: true });
+}
+app.pick = pick;
+
 // ---- boot ---------------------------------------------------------------------------------------------------------------
 (async () => {
+	let photos;
 	try {
 		loadFont().catch(() => {});
-		const photos = await loadPhotos();
-		app.photo = pickPhoto(photos, params.get('id'));
-		[bitmap, iconBitmap] = await Promise.all([fetchBitmap(photoUrls(app.photo)), fetchBitmap('/apple-touch-icon.png').catch(() => null)]);
+		photos = await loadPhotos();
+		app.photos = photos; app.catalog = createCatalog(photos, photos.places);
+		iconBitmap = await fetchBitmap('/apple-touch-icon.png').catch(() => null);
+		if (iconBitmap) iconTex = bitmapTexture(iconBitmap, { flip: false, repeat: true, anisotropy: maxAniso });
+		input = createInput2D({ canvas: renderer.domElement, camera, root, board: () => app.board, onHint: hint, onDebug: app.debug ? () => app.board.gather() : null });
+		input.enabled = false;
+		fitCamera();
+		await usePhoto(pickPhoto(photos, params.get('id')));
 	} catch (e) {
 		document.body.insertAdjacentHTML('beforeend', `<div id="msg">${t('photoFail')}<br>${String(e.message)}</div>`);
 		throw e;
 	}
-	const a = analyze(bitmap);
-	app.analysis = a;
-	// the texture takes the bitmap; the analysis has already read it
-	photoTex = bitmapTexture(bitmap, { anisotropy: maxAniso });
-	app.photoTex = photoTex;
-	if (iconBitmap) iconTex = bitmapTexture(iconBitmap, { flip: false, repeat: true, anisotropy: maxAniso });
-	input = createInput2D({ canvas: renderer.domElement, camera, root, board: () => app.board, onHint: hint, onDebug: app.debug ? () => app.board.gather() : null });
-	input.enabled = false;
-	fitCamera();
-	saved = await loadGame(app.photo.id);
-	$('resume').hidden = !saved;
-	buildStart(suggest(a));
-	if (saved && saved.N) select(saved.N);
+	const browse = createBrowse2D({ catalog: app.catalog, onPick: pick, current: () => app.photo });
+	$('choose').onclick = () => browse.open();
+	app.browse = browse;
 	offerXR();
 	app.ready = true;
 	document.dispatchEvent(new Event('puzzle-ready'));

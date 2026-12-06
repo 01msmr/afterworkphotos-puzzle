@@ -3,6 +3,7 @@
 const STR = {
 	de: {
 		eyebrow: 'Puzzle des Tages', h1: 'Ein Foto, in Teile zerlegt', sub: 'Ort und Titel verraten wir erst, wenn es gelöst ist.',
+		chooseBtn: 'Anderes Foto wählen', browseTitle: 'Foto wählen', yearsLbl: 'Jahre', placesLbl: 'Orte', unknownPlace: 'unbekannt', nPhotos: 'Fotos', allPlaces: 'alle Orte', resetFilter: 'Zurücksetzen', closeBtn: 'Schließen', noMatch: 'Kein Foto passt.',
 		sizeAria: 'Größe', suggested: 'Vorschlag', start: 'Puzzle starten', resume: 'Weiterspielen',
 		note: 'Am Tisch, in der Quest mit Handtracking — oder hier mit Maus und Finger.',
 		hint: 'Hinweis', hintTitle: 'Hinweis (H)', shuffle: 'Neu mischen', size: 'Größe', sizeTitle: 'Größe wählen',
@@ -13,6 +14,7 @@ const STR = {
 	},
 	en: {
 		eyebrow: 'Puzzle of the day', h1: 'A photo, cut into pieces', sub: 'Place and title stay secret until it is solved.',
+		chooseBtn: 'Choose another photo', browseTitle: 'Choose a photo', yearsLbl: 'Years', placesLbl: 'Places', unknownPlace: 'unknown', nPhotos: 'photos', allPlaces: 'all places', resetFilter: 'Reset', closeBtn: 'Close', noMatch: 'No photo matches.',
 		sizeAria: 'Size', suggested: 'Suggested', start: 'Start puzzle', resume: 'Resume',
 		note: 'At the table, in the Quest with hand tracking — or here with mouse and finger.',
 		hint: 'Hint', hintTitle: 'Hint (H)', shuffle: 'Shuffle again', size: 'Size', sizeTitle: 'Choose size',
