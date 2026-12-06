@@ -141,7 +141,7 @@ export class Box {
 		plane(header, (headTop + headBot) / 2);
 		// caption band below the picture: language, sound
 		const capTop = -ART.photoY - ART.photo / 2 - ART.frame - 0.002, capBot = -hw + 0.002;
-		const caption = new ChoicePanel({ settings: by('lang', 'sound'), width: 0.176, height: capTop - capBot, em: 0.0072, inactive: 0.72, captions: true, capEm: 0.0048, align: 'center' });
+		const caption = new ChoicePanel({ settings: by('lang', 'sound', 'hint', 'quit'), width: 0.176, height: capTop - capBot, em: 0.0072, inactive: 0.72, captions: true, capEm: 0.0048, align: 'center' });
 		plane(caption, (capTop + capBot) / 2);
 		// START: white text in a red disc (90 % opaque, flat like the print), in the middle of the lid
 		const R = 0.0165;

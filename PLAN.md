@@ -50,7 +50,7 @@ afterworkphotos-puzzle/
     box.js              Schachtel, Deckel (Vorlage), Ausschütten
     table.js            Tischebene: Kalibrierung, Schatten-Ebene
     hands.js            Pinch, Doppeltipp, One-Euro-Filter, Greifen/Ablegen
-    menu.js             Handgelenk-Menü
+    (menu.js entfernt: alles über den Deckel der Schachtel)
     input2d.js          Maus/Touch-Fallback
     win.js              Gewinner-Animation
     save.js             IndexedDB-Spielstand

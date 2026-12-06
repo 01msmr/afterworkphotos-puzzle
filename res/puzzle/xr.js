@@ -4,7 +4,6 @@ import * as THREE from 'three';
 import { createHands } from 'puzzle/hands';
 import { createCalibrator } from 'puzzle/table';
 import { Box } from 'puzzle/box';
-import { createMenu } from 'puzzle/menu';
 import { sound } from 'puzzle/sound';
 import { t } from 'puzzle/i18n';
 import { createPoker } from 'puzzle/settings';
@@ -70,21 +69,7 @@ export async function startXR({ app, fitCamera, input, onEnd }) {
 	// first: one hand; later: both hands flat for a moment lays the table again
 	let cal = createCalibrator({ hands, handedness: hand, need: 1, done: r => { apply(r); cal = createCalibrator({ hands, handedness: hand, need: 2, done: apply }); } });
 
-	const sizes = [8, 12, 16];
 	const poker = createPoker({ hands, getPanels: () => (app.box ? app.box.panels : []), onChoose: () => app.box && app.box.syncSettings() });
-	const menu = createMenu({
-		scene, hands, handedness: hand, sound,
-		getCamera: () => renderer.xr.getCamera(),
-		items: () => {
-			const b = app.board;
-			return [
-				{ label: `${t('hint')} · ${b.hints}`, disabled: b.hints <= 0 || b.won || !!(app.box && app.box.full), run: () => { if (b.hint()) sound.hint(); } },
-				{ label: t('shuffle'), run: () => app.startGame(b.N) },
-				{ label: `${t('size')} · ${app.settings[0].get() ** 2}`, run: () => { const s = app.settings[0]; s.set(sizes[(sizes.indexOf(s.get()) + 1) % sizes.length]); if (app.box) app.box.syncSettings(); } },   // chosen only — START on the box begins
-				{ label: t('quit'), run: () => session.end() },
-			];
-		},
-	});
 	const v = new THREE.Vector3(), dir = new THREE.Vector3();
 	const api = {
 		update(dt) {
@@ -103,7 +88,7 @@ export async function startXR({ app, fitCamera, input, onEnd }) {
 				const flat = hands.map(hd => hd.joints && hd.joints['middle-finger-metacarpal']).filter(Boolean)[0];
 				if (flat) ring.position.copy(flat.position);
 			}
-			if (calibrated) { hs.update(dt); if (app.box) app.box.update(dt); poker.update(dt); menu.update(dt); }
+			if (calibrated) { hs.update(dt); if (app.box) app.box.update(dt); poker.update(dt); }
 		},
 		// a new game replaces the board: the box stays where it is, filled again — its piece-count
 		// buttons then show the new choice (a restored game has no box)
@@ -119,7 +104,7 @@ export async function startXR({ app, fitCamera, input, onEnd }) {
 		hands: hs,
 	};
 	session.addEventListener('end', () => {
-		hs.dispose(); menu.dispose(); hands.forEach(h => scene.remove(h)); scene.remove(prompt, ring);
+		hs.dispose(); hands.forEach(h => scene.remove(h)); scene.remove(prompt, ring);
 		if (app.box) { const full = app.box.full; app.box.dispose(); app.box = null; if (full) app.board.scatter(); }
 		root.position.set(0, 0, 0); root.rotation.set(0, 0, 0); root.visible = true;
 		scene.background = bg; renderer.setClearAlpha(1); table.setPassthrough(false);

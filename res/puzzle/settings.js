@@ -11,10 +11,12 @@ import { sound } from 'puzzle/sound';
 import { lineText, textWidth, fontReady, disposeLetters } from 'puzzle/letters';
 import { isValid, joint, pinchDistance } from 'puzzle/hands';
 
-export function createSettings({ getSize, setSize, start, sizes = [8, 12, 16] }) {
+export function createSettings({ getSize, setSize, start, hint, getHints = () => 0, canHint = () => true, quit, sizes = [8, 12, 16] }) {
 	return [
 		{ key: 'size', label: 'pieceCount', options: sizes.map(n => ({ v: n, text: String(n * n) })), get: getSize, set: setSize },
 		{ key: 'start', label: 'startBtn', kind: 'button', options: [{ v: 'go', text: () => t('startBtn') }], get: () => null, set: () => start && start() },
+		{ key: 'hint', label: 'hint', kind: 'button', style: 'pill', options: [{ v: 'hint', text: () => `${t('hint')} · ${getHints()}` }], get: () => null, set: () => hint && hint(), disabled: () => !canHint() },
+		{ key: 'quit', label: 'quit', kind: 'button', style: 'pill', options: [{ v: 'quit', text: () => t('quit') }], get: () => null, set: () => quit && quit() },
 		{ key: 'lang', label: 'language', options: [{ v: 'de', text: 'DE' }, { v: 'en', text: 'EN' }], get: getLang, set: setLang },
 		{ key: 'sound', label: 'sound', options: [{ v: true, text: () => t('on') }, { v: false, text: () => t('off') }], get: () => !sound.muted, set: v => sound.setMuted(!v) },
 	];
@@ -48,7 +50,7 @@ export class ChoicePanel {
 		const slots = [], caps = [], edge = {}; let x = 0;
 		this.settings.forEach((s, gi) => {
 			if (gi) x += 1.1 * em0;
-			if (this.captions) { const label = t(s.label).toUpperCase(), w = tw(label, capEm0); caps.push({ label, x, w }); x += w + 0.8 * capEm0; }
+			if (this.captions && !isButton(s)) { const label = t(s.label).toUpperCase(), w = tw(label, capEm0); caps.push({ label, x, w }); x += w + 0.8 * capEm0; }
 			for (const o of s.options) {
 				const str = optionText(o), w = Math.max(tw(str, em0), tw(str, em0 * inactive)) + (isButton(s) ? 0.9 : 0.45) * em0;
 				slots.push({ setting: s, v: o.v, o, x0: x, w, str }); x += w;
@@ -71,6 +73,13 @@ export class ChoicePanel {
 		g.textAlign = 'center';
 		for (const s of this.slots) {
 			const x = (s.cx + W / 2) * k, active = this.isActive(s), hov = this.hover === s;
+			if (isButton(s.setting) && s.setting.style === 'pill') {   // a small printed button: a light-rimmed pill with text
+				const off = s.setting.disabled && s.setting.disabled(), w = s.w * k * 0.96, h = this.em * 1.35 * k;
+				g.globalAlpha = off ? 0.4 : 1; g.strokeStyle = hov && !off ? GOLD : INK; g.fillStyle = hov && !off ? 'rgba(255,207,90,.28)' : 'rgba(255,255,255,.1)'; g.lineWidth = Math.max(2, this.em * k * 0.07);
+				g.beginPath(); g.roundRect(x - w / 2, ym - h / 2, w, h, h / 2); g.fill(); g.stroke();
+				g.fillStyle = hov && !off ? GOLD : INK; g.font = `600 ${Math.round(this.em * 0.78 * k)}px system-ui, sans-serif`; g.fillText(s.str, x, ym); g.globalAlpha = 1;
+				continue;
+			}
 			if (isButton(s.setting)) {                 // the button: white text in a red circle, 90 % opaque, flat (brighter while pressed or hovered)
 				g.fillStyle = this.pressT > 0 || hov ? 'rgba(240,58,70,.9)' : 'rgba(207,36,48,.9)'; g.beginPath(); g.arc(x, ym, Math.min(cv.width, cv.height) / 2 * 0.98, 0, Math.PI * 2); g.fill();
 				g.fillStyle = '#fff'; g.font = `800 ${Math.round(this.em * 1.05 * k)}px system-ui, sans-serif`; g.fillText(s.str, x, ym);
@@ -116,6 +125,8 @@ export class ChoicePanel {
 		return this.slots.find(s => Math.abs(p.x - s.cx) <= s.w / 2) || null;
 	}
 	update(dt) {
+		const sig = this.slots.map(s => isButton(s.setting) && s.setting.style === 'pill' ? optionText(s.o) + (s.setting.disabled && s.setting.disabled() ? 'x' : '') : '').join('|');
+		if (sig !== this._sig) { if (this._sig !== undefined) this.layout(), this.draw(); this._sig = sig; }
 		if (this.pressT > 0) { this.pressT = Math.max(0, this.pressT - dt); if (!this.pressT) this.draw(); }
 	}
 	dispose() {
@@ -146,7 +157,7 @@ export function createPoker({ hands, getPanels, onChoose }) {
 					if (!slot) continue;
 					hov.set(p, slot);
 					if (gap > PRESS_ARM) armed[i] = true;
-					else if (armed[i] && gap < PRESS_NEAR && cool <= 0 && !p.isActive(slot)) {
+					else if (armed[i] && gap < PRESS_NEAR && cool <= 0 && !p.isActive(slot) && !(slot.setting.disabled && slot.setting.disabled())) {
 						armed[i] = false; cool = COOLDOWN;
 						sound.snap();
 						slot.setting.set(slot.v);

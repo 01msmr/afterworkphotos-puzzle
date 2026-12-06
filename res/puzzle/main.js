@@ -145,7 +145,7 @@ function select(n) {
 $('hint').onclick = () => hint();
 $('again').onclick = () => startGame(app.board.N);
 $('menu').onclick = async () => { saved = await loadGame(app.photo.id); $('resume').hidden = !saved; $('start').hidden = false; requestAnimationFrame(() => $('start').classList.remove('gone')); };
-function hint() { if (app.board && app.board.hint()) sound.hint(); hud(true); }
+function hint() { if (app.board && !(app.box && app.box.full) && app.board.hint()) sound.hint(); hud(true); }
 
 // ---- XR ----------------------------------------------------------------------------------------------------------
 async function offerXR() {
@@ -171,7 +171,11 @@ async function offerXR() {
 // ---- settings -----------------------------------------------------------------------------------------------------
 // one list (settings.js): on the box and the lid in the headset, here in the start card
 // the piece count is only chosen (N); the game starts with the START button (box, lid, start card)
-app.settings = createSettings({ getSize: () => N, setSize: n => select(n), start: () => { sound.unlock(); startGame(N); } });
+app.settings = createSettings({
+	getSize: () => N, setSize: n => select(n), start: () => { sound.unlock(); startGame(N); },
+	hint: () => hint(), getHints: () => (app.board ? app.board.hints : 0), canHint: () => { const b = app.board; return !!b && b.hints > 0 && !b.won && !(app.box && app.box.full); },
+	quit: () => app.xr && app.xr.end(),
+});
 function renderSettingsDom() {
 	const box = $('settings'); box.textContent = '';
 	for (const s of app.settings.filter(s => s.key !== 'size' && !isButton(s))) {

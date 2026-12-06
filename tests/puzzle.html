@@ -49,7 +49,6 @@ const { analyze, suggest, SIZES, CUTS } = await import('puzzle/analyze');
 const data = await import('puzzle/data');
 const { saveGame, loadGame, clearGame } = await import('puzzle/save');
 const { Box, BOX } = await import('puzzle/box');
-const { createMenu } = await import('puzzle/menu');
 
 const mkBoard = N => new Board(new THREE.Group(), { N, seed: 1234, material: new THREE.MeshBasicMaterial() });
 const home = (b, i) => { const h = b.pieces[i].home; return new THREE.Vector3(h.x, T / 2, -h.y); };
@@ -780,10 +779,11 @@ await row('i18n: German and English — same keys, DOM text, dates, the language
 const { createSettings, ChoicePanel, createPoker, optionText } = await import('puzzle/settings');
 const { sound: realSound } = await import('puzzle/sound'); const i18n = await import('puzzle/i18n'); const { loadFont: lf } = await import('puzzle/letters');
 await lf();
-const mkSettings = () => { const st = { n: 12, started: 0 }; const S = createSettings({ getSize: () => st.n, setSize: n => (st.n = n), start: () => st.started++ }); S.by = k => S.find(s => s.key === k); return { S, st }; };
-await row('settings: one list — piece count, START, language, sound — with get/set; the piece count is only chosen, START starts', () => {
+const mkSettings = () => { const st = { n: 12, started: 0, hints: 3, hinted: 0, quit: 0, can: true }; const S = createSettings({ getSize: () => st.n, setSize: n => (st.n = n), start: () => st.started++, hint: () => st.hinted++, getHints: () => st.hints, canHint: () => st.can, quit: () => st.quit++ }); S.by = k => S.find(s => s.key === k); return { S, st }; };
+await row('settings: one list — piece count, START, hint, end, language, sound — with get/set; the piece count is only chosen, START starts', () => {
 	const { S, st } = mkSettings();
-	assert(S.map(s => s.key).join() === 'size,start,lang,sound', 'the list');
+	assert(S.map(s => s.key).join() === 'size,start,hint,quit,lang,sound', 'the list');
+	S.by('hint').set('hint'); S.by('quit').set('quit'); assert(st.hinted === 1 && st.quit === 1 && optionText(S.by('hint').options[0]) === 'TIPP · 3' || optionText(S.by('hint').options[0]).includes('· 3'), 'hint and end buttons, the hint shows what is left');
 	assert(S.by('size').options.map(optionText).join() === '64,144,256', 'sizes shown as piece counts');
 	S.by('size').set(16); assert(st.n === 16 && S.by('size').get() === 16 && st.started === 0, 'chosen, nothing started');
 	S.by('start').set('go'); assert(st.started === 1 && S.by('start').get() === null, 'START starts');
@@ -803,7 +803,7 @@ await row('settings: options on the lid — the chosen option in gold 3D letters
 	st.n = 16; p.setActive('size', 16, true);
 	assert(p.leaving.length === 0 && cur().letters.length === 3 && cur().v === 16 && cur().letters.every(L => Math.abs(L.mesh.scale.x - L.em) < 1e-9), 'changed at once, no animation');
 	const s0 = p.slots[0]; assert(p.slotAt(new THREE.Vector3(s0.cx, 0.01, 0)) === s0 && p.slotAt(new THREE.Vector3(0, 0.5, 0)) === null, 'slot hit test');
-	const all = new ChoicePanel({ settings: S, width: 0.168, height: 0.02, em: 0.0072, captions: true, align: 'center' }); assert(all.slots.length === 8 && all.slots.every(s => s.cx - s.w / 2 >= -0.084 - 1e-9 && s.cx + s.w / 2 <= 0.084 + 1e-9), 'eight slots, all inside the panel'); all.sync(false); assert(Object.keys(all.shown).length === 3, 'size, language, sound have a chosen one; the button has none');
+	const all = new ChoicePanel({ settings: S, width: 0.168, height: 0.02, em: 0.0072, captions: true, align: 'center' }); assert(all.slots.length === 10 && all.slots.every(s => s.cx - s.w / 2 >= -0.084 - 1e-9 && s.cx + s.w / 2 <= 0.084 + 1e-9), 'ten slots, all inside the panel'); all.sync(false); assert(Object.keys(all.shown).length === 3, 'size, language, sound have a chosen one; the button has none');
 	p.dispose(); all.dispose();
 });
 const mkBoxS = () => { const r = mkBox(); const { S, st } = mkSettings(); r.box.addSettings(S); return { ...r, S, st }; };
@@ -815,7 +815,7 @@ await row('settings: every setting on the lid\'s top: header (count), caption (l
 	for (const p of [header, caption, start]) { assert(out(p).y > 0.99, 'on the lid\'s top, facing up'); assert(up(p).z < -0.99, 'its up points away from the player: readable from the front'); }
 	assert(at(header).z < box.body.pos.z - 0.05 && at(caption).z > box.body.pos.z + 0.05, 'header at the far edge, caption at the player\'s');
 	assert([header, caption].every(p => Object.keys(p.shown).length) && !Object.keys(start.shown).length, 'letters set (the disc is printed flat)');
-	assert(header.slots.length === 3 && start.slots.length === 1 && start.slots[0].setting.key === 'start' && caption.slots.length === 4 && caption.caps.length === 2, 'what is where');
+	assert(header.slots.length === 3 && start.slots.length === 1 && start.slots[0].setting.key === 'start' && caption.slots.length === 6 && caption.caps.length === 2, 'what is where');
 	near(at(start).x, box.body.pos.x, 1e-6); near(at(start).z, box.body.pos.z, 1e-6, 'START in the middle of the lid'); assert(at(start).y > box.body.pos.y + BOX.h + BOX.wall, 'flat on the lid');
 	const sizeEdge = header.edges.size; assert(sizeEdge > header.slots[2].cx, 'room for the piece icon after the numbers');
 	for (const p of box.panels) for (const s of p.slots) assert(s.cx - s.w / 2 >= -p.W / 2 - 1e-9 && s.cx + s.w / 2 <= p.W / 2 + 1e-9, 'inside its panel');
@@ -843,6 +843,18 @@ await row('settings: a fingertip touching a slot chooses it (after being away), 
 	B.set({ at: new THREE.Vector3(0.6, 1.3, 0.6), gap: 0.05 });
 	tipTo(en, 0.005 + 0.02, lid); poker.update(0.5); tipTo(en, 0.005 - 0.001, lid); poker.update(0.5);
 	assert(i18n.getLang() === 'en', 'language chosen on the lid'); i18n.setLang('de');
+});
+await row('settings: the hint and end buttons on the lid are pressed by a fingertip; a disabled hint (none left) is not', () => {
+	const { box, st } = mkBoxS(); const cap = box.ui.caption, chosen = [];
+	const B = fakeHand('left'); B.set({ at: new THREE.Vector3(0.6, 1.3, 0.6), gap: 0.05 });
+	const poker = createPoker({ hands: [B], getPanels: () => box.panels, onChoose: s => chosen.push(s.setting.key) });
+	const slot = k => cap.slots.find(s => s.setting.key === k);
+	const tipTo = (s, z) => { const w = cap.group.localToWorld(new THREE.Vector3(s.cx, 0, z)), d = w.sub(B.joints['index-finger-tip'].position); for (const k in B.joints) B.joints[k].position.add(d); };
+	const press = k => { B.set({ at: new THREE.Vector3(0.6, 1.3, 0.6), gap: 0.05 }); tipTo(slot(k), 0.005 + 0.02); poker.update(0.5); tipTo(slot(k), 0.005 - 0.001); poker.update(0.5); };
+	cap.update(0.016); press('hint'); assert(st.hinted === 1, 'hint pressed');
+	st.can = false; st.hints = 0; cap.update(0.016); press('hint'); assert(st.hinted === 1, 'disabled: nothing');
+	assert(slot('hint').str.endsWith('0'), 'count shown: ' + slot('hint').str);
+	press('quit'); assert(st.quit === 1, 'end pressed');
 });
 await row('settings: a new game on the same box — pieces in again, lid on, the new piece count animates in', () => {
 	const { b, box, S, st } = mkBoxS();
@@ -890,48 +902,6 @@ await row('finale: the summary is part of the picture\'s frame — a plane under
 	F.dispose();
 });
 
-// ---------------------------------------------------------------- the menu (phase 5)
-const mkMenu = () => {
-	const A = fakeHand('right'), B = fakeHand('left'), scene = new THREE.Scene(), log = [];
-	const cam = new THREE.PerspectiveCamera(); cam.position.set(0, 1.5, 1.2); cam.updateMatrixWorld();
-	const menu = createMenu({ scene, hands: [A, B], handedness: h => h.userData.handedness, getCamera: () => cam, sound: { snap() {} },
-		items: () => [{ label: 'Hinweis · 3', run: () => log.push('hint') }, { label: 'Neu mischen', run: () => log.push('again') }, { label: 'Größe', run: () => log.push('size') }, { label: 'Beenden', run: () => log.push('quit') }] });
-	const palmUp = () => { A.set({ at: new THREE.Vector3(0, 1, 0), gap: 0.05 }); for (const k in A.joints) A.joints[k].position.x *= -1; };
-	const palmDown = () => A.set({ at: new THREE.Vector3(0, 1, 0), gap: 0.05 });
-	B.set({ at: new THREE.Vector3(0.4, 1.3, 0.4), gap: 0.05 });
-	const tipAt = (row, z) => { // the poker's index tip at a height z in front of the row's button
-		const p = menu.mesh.localToWorld(menu.rowCenter(row).setZ(z));
-		const d = p.clone().sub(B.joints['index-finger-tip'].position); for (const k in B.joints) B.joints[k].position.add(d);
-	};
-	return { A, B, menu, log, palmUp, palmDown, tipAt };
-};
-await row('menu: palm up for 0.5 s shows it above the hand; palm away for 0.4 s hides it', () => {
-	const m = mkMenu(); m.palmUp();
-	for (let i = 0; i < 30; i++) m.menu.update(1 / 72); assert(!m.menu.visible, 'too early');
-	for (let i = 0; i < 12; i++) m.menu.update(1 / 72); assert(m.menu.visible, 'after 0.5 s');
-	assert(m.menu.mesh.position.y > 1.1 && Math.abs(m.menu.mesh.position.x) < 0.05, 'above the palm ' + m.menu.mesh.position.toArray());
-	m.palmDown(); for (let i = 0; i < 20; i++) m.menu.update(1 / 72); assert(m.menu.visible, 'a moment of grace');
-	for (let i = 0; i < 20; i++) m.menu.update(1 / 72); assert(!m.menu.visible, 'gone');
-});
-await row('menu: a palm facing down, or a hand pinching, never opens it', () => {
-	const m = mkMenu(); m.palmDown(); for (let i = 0; i < 100; i++) m.menu.update(1 / 72); assert(!m.menu.visible);
-	const n = mkMenu(); n.A.set({ at: new THREE.Vector3(0, 1, 0), gap: 0.002 }); for (const k in n.A.joints) n.A.joints[k].position.x *= -1;
-	for (let i = 0; i < 100; i++) n.menu.update(1 / 72); assert(!n.menu.visible, 'pinching');
-});
-await row('menu: the other hand\'s finger pressing through a button runs it, once; hovering alone does nothing', () => {
-	const m = mkMenu(); m.palmUp(); for (let i = 0; i < 50; i++) m.menu.update(1 / 72);
-	m.tipAt(1, 0.005 + 0.03); m.menu.update(1 / 72); m.menu.update(1 / 72); assert(!m.log.length, 'hover');
-	m.tipAt(1, 0.005 - 0.001); m.menu.update(1 / 72); assert(m.log.join() === 'again', 'pressed: ' + m.log);
-	m.tipAt(1, 0.005 - 0.001); for (let i = 0; i < 10; i++) m.menu.update(1 / 72); assert(m.log.length === 1, 'held in the plane does not repeat');
-	m.tipAt(1, 0.005 + 0.04); m.menu.update(1 / 72); m.tipAt(3, 0.005 - 0.001); for (let i = 0; i < 40; i++) m.menu.update(1 / 72);
-	assert(m.log.join() === 'again,quit', 'another button after the cooldown: ' + m.log);
-});
-await row('menu: a finger beside the panel, or behind it, presses nothing', () => {
-	const m = mkMenu(); m.palmUp(); for (let i = 0; i < 50; i++) m.menu.update(1 / 72);
-	const p = m.menu.mesh.localToWorld(m.menu.rowCenter(0).setZ(0.007).setX(0.2)); const d = p.sub(m.B.joints['index-finger-tip'].position); for (const k in m.B.joints) m.B.joints[k].position.add(d);
-	m.menu.update(1 / 72); assert(!m.log.length, 'beside');
-	m.tipAt(0, -0.08); m.menu.update(1 / 72); assert(!m.log.length, 'behind');
-});
 
 document.getElementById('sum').textContent = fails ? `${fails} of ${count} FAILED` : `all ${count} ok`;
 document.getElementById('sum').style.color = fails ? '#f66' : '#6c6';
