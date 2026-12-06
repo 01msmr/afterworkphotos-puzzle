@@ -128,7 +128,7 @@
 	<p id="help" hidden data-i18n="help">Ziehen: Teil bewegen · Mausrad / zwei Finger: drehen · Rechtsklick / langer Druck: umdrehen</p>
 
 	<script>
-		const V = '0.1.31';
+		const V = '0.1.32';
 		const modules = ['analyze', 'board', 'box', 'boxart', 'boxcard', 'browse2d', 'catalog', 'cut', 'data', 'hands', 'i18n', 'input2d', 'letters', 'piece', 'placemap', 'save', 'settings', 'sound', 'stage', 'sweep', 'table', 'win', 'xr'];
 		const imports = { three: '/res/vendor/three.module.js', puzzle: `/puzzle/res/puzzle/main.js?v=${V}` };
 		for (const m of modules) imports[`puzzle/${m}`] = `/puzzle/res/puzzle/${m}.js?v=${V}`;

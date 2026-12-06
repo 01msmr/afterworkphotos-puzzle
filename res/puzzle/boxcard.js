@@ -21,20 +21,21 @@ function setup(size) {
 	const side = document.createElement('canvas'); side.width = side.height = 256; paintField(side.getContext('2d'), 256, 256, 64);
 	const sideTex = new THREE.CanvasTexture(side); sideTex.colorSpace = THREE.SRGBColorSpace; sideTex.wrapS = sideTex.wrapT = THREE.RepeatWrapping; sideTex.repeat.set(3, 1);
 	const capMat = new THREE.MeshStandardMaterial({ roughness: 0.62, metalness: 0 }), sideMat = new THREE.MeshStandardMaterial({ map: sideTex, roughness: 0.78, metalness: 0 });
-	const lid = new THREE.Mesh(geo, [capMat, sideMat]); lid.castShadow = lid.receiveShadow = true; scene.add(lid);
+	const lid = new THREE.Mesh(geo, [capMat, sideMat]); lid.castShadow = lid.receiveShadow = true;
 	// the name on the front wall
-	const wallC = document.createElement('canvas'); wallC.width = 1024; wallC.height = Math.round(1024 * (H * 0.5) / 0.15);
+	const wallC = document.createElement('canvas'); wallC.width = 1024; wallC.height = Math.round(1024 * (H * 0.62) / 0.15);
 	const wallTex = new THREE.CanvasTexture(wallC); wallTex.colorSpace = THREE.SRGBColorSpace; wallTex.anisotropy = 4;
-	const wall = new THREE.Mesh(new THREE.PlaneGeometry(0.15, H * 0.5), new THREE.MeshStandardMaterial({ map: wallTex, transparent: true, roughness: 0.8 }));
-	wall.position.set(0, H / 2, W / 2 + 0.0035); scene.add(wall);
+	const wall = new THREE.Mesh(new THREE.PlaneGeometry(0.15, H * 0.62), new THREE.MeshStandardMaterial({ map: wallTex, transparent: true, roughness: 0.8 }));
+	wall.position.set(W / 2 + 0.0035, H / 2, 0); wall.rotation.y = Math.PI / 2;     // the name runs up the right side, like a spine
+	const pack = new THREE.Group(); pack.add(lid, wall); pack.rotation.x = Math.PI / 2; scene.add(pack);   // standing up: the picture faces the viewer
 	// light: sky and ground, a sun from the front left casting a soft shadow on the table
 	scene.add(new THREE.HemisphereLight(0xdfe9ff, 0x4a4038, 1.5));
-	const sun = new THREE.DirectionalLight(0xfff1de, 2.4); sun.position.set(-0.25, 0.7, 0.55); sun.castShadow = true; sun.shadow.mapSize.set(1024, 1024);
-	const c = sun.shadow.camera; c.left = c.bottom = -0.2; c.right = c.top = 0.2; c.near = 0.1; c.far = 2; sun.shadow.radius = 5; sun.shadow.bias = -0.0005;
-	scene.add(sun, sun.target); sun.target.position.set(0, 0.02, 0);
-	const ground = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.ShadowMaterial({ opacity: 0.42 })); ground.rotation.x = -Math.PI / 2; ground.receiveShadow = true; scene.add(ground);
+	const sun = new THREE.DirectionalLight(0xfff1de, 2.4); sun.position.set(-0.35, 0.3, 0.7); sun.castShadow = true; sun.shadow.mapSize.set(1024, 1024);
+	const c = sun.shadow.camera; c.left = c.bottom = -0.25; c.right = c.top = 0.25; c.near = 0.1; c.far = 2; sun.shadow.radius = 5; sun.shadow.bias = -0.0005;
+	scene.add(sun, sun.target); sun.target.position.set(0, 0, 0.03);
+	const ground = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.ShadowMaterial({ opacity: 0.42 })); ground.position.z = -0.003; ground.receiveShadow = true; scene.add(ground);   // a backdrop catching the shadow
 	const cam = new THREE.PerspectiveCamera(24, 1, 0.05, 5);
-	cam.position.set(0.012, 0.36, 0.52); cam.lookAt(0, 0.03, 0.01);   // nearly frontal, from a little above
+	cam.position.set(0.27, 0.05, 0.55); cam.lookAt(0.02, 0, 0.02);   // the picture side almost frontal, a little from the right and above: the thickness shows   // nearly frontal, from a little above
 	// a little reflection in the print: the same environment idea as the game's, plain here
 	R = { renderer, scene, cam, capMat, wallTex, wallC, size };
 	return R;
