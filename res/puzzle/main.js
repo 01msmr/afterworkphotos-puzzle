@@ -7,9 +7,10 @@ import { createTable } from 'puzzle/table';
 import { Board, S } from 'puzzle/board';
 import { pieceMaterial } from 'puzzle/piece';
 import { createInput2D } from 'puzzle/input2d';
-import { loadGame, saveSoon, clearGame } from 'puzzle/save';
+import { loadGame, saveSoon, clearGame, saveBest } from 'puzzle/save';
 import { sound } from 'puzzle/sound';
-import { winWave, infoLines, infoCard, createFinale } from 'puzzle/win';
+import { winWave, headlines, timeText, bestRows, infoCard, createFinale } from 'puzzle/win';
+import { loadFont } from 'puzzle/letters';
 
 const $ = id => document.getElementById(id);
 const params = new URLSearchParams(location.search);
@@ -62,21 +63,29 @@ function startGame(n, restore) {
 
 const persist = () => { const b = app.board; if (b && !b.won && !(app.box && app.box.full)) saveSoon(app.photo.id, () => b.toSave()); };
 
-function won(from) {
-	const b = app.board;
+async function won(from) {
+	const b = app.board, N = b.N, sec = b.time, photo = app.photo;
 	sound.win(); winWave(b, from);
-	clearGame(app.photo.id);
-	const lines = infoLines(app.photo, b.time);
-	$('d-title').textContent = lines[0];
-	$('d-desc').textContent = app.photo.desc || '';
-	$('d-meta').textContent = `${dateText(app.photo.taken)} · ${lines[lines.length - 1]}`;
+	clearGame(photo.id);
+	await loadFont().catch(() => {});                       // (loaded at boot; this is the guard)
+	const { best, record } = await saveBest(photo.id, N, sec);
+	if (app.board !== b) return;                            // a new game started meanwhile
+	if (record) setTimeout(() => sound.win(), 700);
+	const date = dateText(photo.taken), hl = headlines(photo);
+	$('d-title').textContent = hl.title;
+	$('d-desc').textContent = hl.place;
+	$('d-time').textContent = (record ? '★ Neue Bestzeit · ' : '') + `${timeText(sec)} · ${N * N} Teile`;
+	$('d-time').classList.toggle('record', record);
+	$('d-meta').textContent = date;
+	$('d-best').textContent = 'Schnellste Zeiten: ' + bestRows(best, N).map(r => `${r.pieces}: ${r.text}`).join(' · ');
+	$('done').classList.toggle('record', record);
 	setTimeout(() => $('done').classList.add('on'), 900);
 	const xr = renderer.xr.isPresenting;
-	finale = createFinale({ board: b, root, photoTex, from, getCamera: xr ? () => renderer.xr.getCamera() : null });
+	finale = createFinale({ board: b, root, photoTex, from, getCamera: xr ? () => renderer.xr.getCamera() : null, texts: hl, record });
 	finale.onDone = F => {
 		if (!xr || !F.target) return;
-		card = infoCard(lines);
-		card.position.copy(F.target.pos); card.position.y -= F.target.scale * b.size / 2 + 0.13;
+		card = infoCard({ time: sec, N, best, record, date });
+		card.position.copy(F.target.pos); card.position.y -= F.target.scale * b.size / 2 + (record ? 0.3 : 0.13);
 		const eye = new THREE.Vector3(); renderer.xr.getCamera().getWorldPosition(eye); card.lookAt(root.worldToLocal(eye));
 		root.add(card);
 	};
@@ -157,6 +166,7 @@ async function offerXR() {
 // ---- boot ---------------------------------------------------------------------------------------------------------------
 (async () => {
 	try {
+		loadFont().catch(() => {});
 		const photos = await loadPhotos();
 		app.photo = pickPhoto(photos, params.get('id'));
 		[bitmap, iconBitmap] = await Promise.all([fetchBitmap(photoUrls(app.photo)), fetchBitmap('/apple-touch-icon.png').catch(() => null)]);

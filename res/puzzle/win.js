@@ -5,14 +5,22 @@
 // (Depth parallax needs depth maps from AWP's ingest — not built.)
 import * as THREE from 'three';
 import { dateText } from 'puzzle/data';
+import { arcText, fontReady, disposeLetters } from 'puzzle/letters';
 
 export function timeText(sec) {
 	const m = Math.floor(sec / 60), s = Math.floor(sec % 60);
 	return m >= 60 ? `${Math.floor(m / 60)} h ${String(m % 60).padStart(2, '0')} min` : `${m}:${String(s).padStart(2, '0')} min`;
 }
-export function infoLines(photo, sec) {
-	return [photo.place || 'afterworkphotos', photo.desc || '', dateText(photo.taken), timeText(sec)].filter(Boolean);
+// the words on the arcs: the title is the description (first letter up), the place beneath it
+export function headlines(photo) {
+	const cut = t => (t.length > 40 ? t.slice(0, 39).trimEnd() + '…' : t);
+	const d = (photo.desc || '').trim(), p = (photo.place || '').trim();
+	const title = d ? d[0].toUpperCase() + d.slice(1) : p || 'afterworkphotos';
+	return { title: cut(title), place: d && p ? cut(p) : '' };
 }
+export const SIZES_SHOWN = [8, 12, 16];
+// "64 Teile 3:12 · 144 Teile 12:31 · 256 Teile —" as rows for the card and the DOM
+export const bestRows = (best, N) => SIZES_SHOWN.map(n => ({ n, pieces: n * n, text: best[n] != null ? timeText(best[n]) : '—', mine: n === N }));
 
 export function winWave(board, fromIdx) {
 	const from = board.pieces[fromIdx], N = board.N;
@@ -22,26 +30,77 @@ export function winWave(board, fromIdx) {
 	}
 }
 
-// the same words as a card hanging above the finished picture, for the headset
-export function infoCard(lines) {
-	const c = document.createElement('canvas'); c.width = 1024; c.height = 384;
-	const g = c.getContext('2d');
-	g.fillStyle = 'rgba(14,14,16,0.82)'; g.beginPath(); g.roundRect(0, 0, 1024, 384, 36); g.fill();
-	g.fillStyle = '#f4efe6'; g.textAlign = 'center';
-	g.font = '600 76px system-ui, sans-serif'; g.fillText(lines[0], 512, 130);
-	g.fillStyle = '#c9c2b6'; g.font = '400 46px system-ui, sans-serif';
-	lines.slice(1).forEach((l, i) => g.fillText(l, 512, 205 + i * 62));
+// the time and the fastest times below the picture, as a card for the headset
+// info: { time (s), N, best: {N: s}, record, date }
+export function infoCard(info) {
+	const c = document.createElement('canvas'); c.width = 1024; c.height = 448;
+	const g = c.getContext('2d'), gold = '#ffcf5a', ink = '#f4efe6', mute = '#c9c2b6';
+	g.fillStyle = 'rgba(14,14,16,0.84)'; g.beginPath(); g.roundRect(0, 0, 1024, 448, 40); g.fill();
+	if (info.record) { g.strokeStyle = gold; g.lineWidth = 6; g.stroke(); }
+	g.textAlign = 'center';
+	g.fillStyle = info.record ? gold : mute; g.font = '600 40px system-ui, sans-serif';
+	g.fillText(info.record ? '★  Neue Bestzeit  ★' : `${info.N * info.N} Teile`, 512, 70);
+	g.fillStyle = ink; g.font = '700 128px system-ui, sans-serif'; g.fillText(timeText(info.time), 512, 205);
+	g.fillStyle = mute; g.font = '400 36px system-ui, sans-serif'; g.fillText(`${info.N * info.N} Teile · ${info.date}`, 512, 262);
+	g.fillStyle = mute; g.font = '600 30px system-ui, sans-serif'; g.fillText('SCHNELLSTE ZEITEN', 512, 332);
+	bestRows(info.best, info.N).forEach((r, i) => {
+		const x = 192 + i * 320;
+		g.fillStyle = r.mine ? gold : mute; g.font = '400 30px system-ui, sans-serif'; g.fillText(`${r.pieces} Teile`, x, 378);
+		g.font = (r.mine ? '700 ' : '500 ') + '40px system-ui, sans-serif'; g.fillStyle = r.mine ? gold : ink; g.fillText(r.text, x, 424);
+	});
 	const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4;
-	const m = new THREE.Mesh(new THREE.PlaneGeometry(0.5, 0.1875), new THREE.MeshBasicMaterial({ map: t, transparent: true, toneMapped: false }));
-	return m;
+	return new THREE.Mesh(new THREE.PlaneGeometry(0.5, 0.2188), new THREE.MeshBasicMaterial({ map: t, transparent: true, toneMapped: false }));
 }
 
 const SEAL = 1.0, RISE = 1.5, DIST = 1.0, SHOW_W = 0.7;
 const ease = t => t * t * (3 - 2 * t);
 
+// a fountain of gold sparks (a record): points in the board's frame, from the picture's lower edge, out and up, falling
+function makeSparks(root) {
+	const MAX = 360, pos = new Float32Array(MAX * 3), col = new Float32Array(MAX * 3), vel = new Float32Array(MAX * 3), life = new Float32Array(MAX);
+	const cv = document.createElement('canvas'); cv.width = cv.height = 64;
+	const g = cv.getContext('2d'), grad = g.createRadialGradient(32, 32, 0, 32, 32, 32);
+	grad.addColorStop(0, 'rgba(255,255,255,1)'); grad.addColorStop(0.25, 'rgba(255,214,120,.8)'); grad.addColorStop(1, 'rgba(255,160,0,0)');
+	g.fillStyle = grad; g.fillRect(0, 0, 64, 64);
+	const tex = new THREE.CanvasTexture(cv), geo = new THREE.BufferGeometry();
+	geo.setAttribute('position', new THREE.BufferAttribute(pos, 3)); geo.setAttribute('color', new THREE.BufferAttribute(col, 3));
+	const mat = new THREE.PointsMaterial({ map: tex, size: 0.018, vertexColors: true, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, sizeAttenuation: true });
+	const pts = new THREE.Points(geo, mat); pts.frustumCulled = false; root.add(pts);
+	let n = 0, acc = 0; const v = new THREE.Vector3(), nrm = new THREE.Vector3();
+	return {
+		update(dt, t, show, size, picY) {
+			const k = show.scale.x; show.updateMatrix();
+			if (t > 1.1 && t < 4.6) {                         // the fountain runs a few seconds
+				acc += 110 * dt;
+				while (acc >= 1) {
+					acc -= 1;
+					const i = n++ % MAX, side = Math.random() < 0.5 ? -1 : 1;
+					const x = (Math.random() - 0.5) * size, edge = Math.random();
+					v.set(edge < 0.6 ? x : side * size / 2, picY + 0.0015, edge < 0.6 ? size / 2 : (Math.random() - 0.5) * size);
+					v.applyMatrix4(show.matrix);
+					pos.set([v.x, v.y, v.z], i * 3);
+					nrm.set(0, 1, 0).applyQuaternion(show.quaternion);
+					const sp = (0.5 + Math.random() * 0.9) * k;
+					vel.set([nrm.x * sp * 0.5 + (Math.random() - 0.5) * 0.5 * k + side * 0.3 * k * (edge >= 0.6), 1.0 * sp + 0.4 * k, nrm.z * sp * 0.5 + (Math.random() - 0.5) * 0.5 * k], i * 3);
+					life[i] = 1.4 + Math.random() * 0.6;
+				}
+			}
+			for (let i = 0; i < MAX; i++) {
+				if (life[i] <= 0) { col[i * 3] = col[i * 3 + 1] = col[i * 3 + 2] = 0; continue; }
+				life[i] -= dt; vel[i * 3 + 1] -= 2.4 * k * dt;
+				for (let a = 0; a < 3; a++) pos[i * 3 + a] += vel[i * 3 + a] * dt;
+				const f = Math.max(0, Math.min(1, life[i] / 0.8));
+				col[i * 3] = f; col[i * 3 + 1] = 0.78 * f; col[i * 3 + 2] = 0.3 * f;
+			}
+			geo.attributes.position.needsUpdate = true; geo.attributes.color.needsUpdate = true;
+		},
+		dispose() { root.remove(pts); geo.dispose(); mat.dispose(); tex.dispose(); },
+	};
+}
+
 // board: solved; photoTex: the photo with AWP's flipped transform; from: index of the last piece joined;
 // getCamera: the head's camera (XR) or null for 2D, where the picture stays on the table
-export function createFinale({ board, root, photoTex, from, getCamera }) {
+export function createFinale({ board, root, photoTex, from, getCamera, texts = null, record = false }) {
 	const size = board.size, ps = board.pieces;
 	const g = ps[0].group, c = new THREE.Vector3();
 	for (const p of ps) c.add(p.wpos);
@@ -60,25 +119,42 @@ export function createFinale({ board, root, photoTex, from, getCamera }) {
 	pic.rotation.x = -Math.PI / 2; pic.position.y = top - c.y; pic.receiveShadow = true;
 	// where the last seam is, in the plane's own frame (x right, y = −z of the board)
 	const f = ps[from].wpos; uC.value.set(f.x - c.x, -(f.z - c.z));
-	const fm = new THREE.MeshStandardMaterial({ color: 0xe9e2d3, roughness: 0.5 });
+	const fm = new THREE.MeshStandardMaterial({ color: 0xe9e2d3, roughness: 0.5, emissive: 0xffa800, emissiveIntensity: 0 });
 	const fw = 0.012, fh = 0.008;
 	for (const [w, h, x, z] of [[size + 2 * fw, fw, 0, -(size + fw) / 2], [size + 2 * fw, fw, 0, (size + fw) / 2], [fw, size, -(size + fw) / 2, 0], [fw, size, (size + fw) / 2, 0]]) {
 		const m = new THREE.Mesh(new THREE.BoxGeometry(w, fh, h), fm); m.position.set(x, top - c.y - 0.0003 + fh / 2 - 0.001, z); m.visible = false; m.castShadow = true; show.add(m);
 	}
 	show.add(pic);
+	// the letters: title on the outer arc, place on the inner one, both over the top edge; a record adds a line beneath
+	const txt = new THREE.Group(), arcs = [];
+	txt.rotation.x = -Math.PI / 2; txt.position.y = top - c.y; txt.visible = false; show.add(txt);
+	if (texts && fontReady()) {
+		const add = (text, r, em, delay, dir = 1, shift = 0) => {
+			if (!text) return;
+			const a = arcText(text, r, em); a.group.position.y = shift; txt.add(a.group);
+			a.letters.forEach(L => { L.delay = delay + L.i * 0.05; L.dir = dir; L.em = a.em; });
+			arcs.push(a);
+		};
+		const rPlace = 0.8 * size, hPlace = 0.075 * size, hTitle = 0.13 * size;
+		add(texts.place, rPlace, hPlace, 0.55, -1);
+		add(texts.title, rPlace + 0.72 * hPlace + 0.04 * size, hTitle, 0.15, 1);
+		if (record) add('Neue Bestzeit!', 60, 0.07 * size, 1.7, 1, -60 - size / 2 - 0.14 * size);
+	}
+	const letters = arcs.flatMap(a => a.letters);
 	show.position.copy(c); show.quaternion.copy(g.quat); show.userData.start = { pos: c.clone(), quat: g.quat.clone() };
 	root.add(show);
 
-	const F = { t: 0, phase: 'seal', done: false, onDone: null, show, target: null };
-	const frames = show.children.filter(m => m !== pic);
+	const F = { t: 0, phase: 'seal', done: false, onDone: null, show, target: null, letters, record };
+	const frames = show.children.filter(m => m !== pic && m !== txt);
+	let lt = 0;                                                  // the letters' clock, from the end of the seal
+	const sparks = record ? makeSparks(root) : null;
 	F.update = dt => {
-		if (F.done) return;
 		F.t += dt;
 		if (F.phase === 'seal') {
 			uR.value = ease(Math.min(1, F.t / SEAL)) * (size * 1.5 + 0.05);
 			if (F.t >= SEAL) {
 				for (const p of ps) p.mesh.visible = false;
-				frames.forEach(m => (m.visible = true)); mat.transparent = false; mat.needsUpdate = true;
+				frames.forEach(m => (m.visible = true)); mat.transparent = false; mat.needsUpdate = true; txt.visible = true;
 				F.phase = 'rise'; F.t = 0;
 				const cam = getCamera && getCamera();
 				if (cam) {
@@ -92,12 +168,14 @@ export function createFinale({ board, root, photoTex, from, getCamera }) {
 					m.extractBasis(X, Y, Z);
 					const face = new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().makeBasis(X.negate(), Z.negate(), Y.negate()));
 					F.target = { pos, quat: face, scale: SHOW_W / size };
-				}
+				} else finish();
 			}
 			return;
 		}
+		lt += dt;
+		animateLetters(lt);
+		if (record) { fm.emissiveIntensity = 0.25 + 0.2 * Math.sin(lt * 5); sparks.update(dt, lt, show, size, top - c.y); }
 		if (F.phase === 'rise') {
-			if (!F.target) { finish(); return; }
 			const e = ease(Math.min(1, F.t / RISE)), s0 = show.userData.start;
 			show.position.lerpVectors(s0.pos, F.target.pos, e); show.position.y += 0.12 * Math.sin(Math.PI * e);
 			show.quaternion.slerpQuaternions(s0.quat, F.target.quat, e);
@@ -105,8 +183,33 @@ export function createFinale({ board, root, photoTex, from, getCamera }) {
 			if (F.t >= RISE) finish();
 		}
 	};
+	// each letter pops out of the picture (grows with an overshoot, turns once about its own axis, slides out
+	// from the middle), flashes when it has landed, then the gold runs along the arcs and the letters bob.
+	// A record does all that harder: brighter, faster, with a fountain of sparks and a glowing frame.
+	function animateLetters(t) {
+		const R = record ? 1 : 0;
+		for (const L of letters) {
+			const p = Math.min(1, Math.max(0, (t - L.delay) / 0.75)), m = L.mesh;
+			m.visible = p > 0;
+			if (!m.visible) continue;
+			const q = p - 1, e = 1 + 2.70158 * q * q * q + 1.70158 * q * q;
+			m.scale.setScalar(L.em * Math.max(e, 0));
+			m.rotation.y = (1 - ease(p)) * Math.PI * 2 * L.dir;
+			m.position.copy(L.base).multiplyScalar(0.55 + 0.45 * ease(p));
+			const tl = t - L.delay - 0.75;
+			let glow = 0, bob = 0;
+			if (tl > 0) {
+				glow = 0.9 * Math.exp(-tl * 5) * (1 + R) + (0.35 + 0.65 * R) * Math.pow(Math.max(0, Math.sin(tl * (2.4 + 2 * R) - L.i * 0.5)), 10) + 0.2 * R;
+				bob = Math.sin(tl * (2 + 2 * R) - L.i * 0.45) * 0.004 * size * (1 + 1.5 * R);
+				if (R) m.scale.setScalar(L.em * (1 + 0.06 * Math.pow(Math.max(0, Math.sin(tl * 4 - L.i * 0.5)), 6)));
+			}
+			m.position.z = bob;
+			L.mat.emissiveIntensity = glow;
+		}
+	}
 	function finish() { F.done = true; F.phase = 'done'; F.onDone && F.onDone(F); }
 	F.dispose = () => {
+		disposeLetters(txt); sparks && sparks.dispose();
 		root.remove(show); pic.geometry.dispose(); mat.dispose(); fm.dispose(); frames.forEach(m => m.geometry.dispose());
 		for (const p of ps) p.mesh.visible = true;
 	};

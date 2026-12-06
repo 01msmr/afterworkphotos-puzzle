@@ -693,6 +693,56 @@ await row('finale: in the headset the picture rises, stands up, and floats 1 m i
 	assert(top.y > 0.99, 'upright'); near(F.show.scale.x * b.size, 0.7, 1e-6, '70 cm wide');
 });
 
+await row('finale: title and place on two concentric arcs above the picture, in gold 3D letters, nothing over the picture', async () => {
+	const { loadFont, arcText, MAX_SPAN } = await import('puzzle/letters'); const { headlines } = await import('puzzle/win');
+	await loadFont();
+	const h = headlines({ desc: 'orange railing', place: 'Oderen' }); assert(h.title === 'Orange railing' && h.place === 'Oderen', 'title first, place second');
+	assert(headlines({ desc: '', place: 'Oderen' }).title === 'Oderen' && headlines({ desc: 'lamp', place: null }).place === '', 'one of them missing');
+	assert(headlines({ desc: 'x'.repeat(60), place: '' }).title.length === 40, 'long titles are cut');
+	const a = arcText('Hello World', 0.5, 0.05);
+	assert(a.letters.length === 10, 'ten letters, the space stays empty');
+	for (const L of a.letters) { near(L.base.length(), 0.5, 1e-9, 'on the circle'); near(L.mesh.rotation.z, -L.theta, 1e-9, 'upright towards outside'); }
+	assert(a.letters[0].theta < 0 && a.letters.at(-1).theta > 0 && a.letters.every((L, i, v) => !i || L.theta > v[i - 1].theta), 'reads left to right over the top');
+	const w = arcText('x'.repeat(40), 0.3, 0.1); assert(w.span <= MAX_SPAN + 1e-9 && w.em < 0.1, 'long text shrinks to fit');
+	const b = mkBoard(8); b.gather();
+	const F = createFinale({ board: b, root: b.root, photoTex: new THREE.Texture(), from: 0, getCamera: null, texts: h });
+	assert(F.letters.length === 19, 'letters of both lines: ' + F.letters.length);
+	for (let i = 0; i < 70; i++) F.update(1 / 60);
+	assert(F.letters.every(L => !L.mesh.visible || L.mesh.scale.x < L.em * 1.2), 'just starting'); 
+	for (let i = 0; i < 15; i++) F.update(1 / 60);
+	const shown = F.letters.filter(L => L.mesh.visible).length; assert(shown > 0 && shown < 19, 'they come one after the other: ' + shown);
+	for (let i = 0; i < 240; i++) F.update(1 / 60);
+	assert(F.letters.every(L => L.mesh.visible && Math.abs(L.mesh.rotation.y) < 1e-6 && Math.abs(L.mesh.scale.x / L.em - 1) < 0.01), 'all in, upright, full size');
+	const hs = b.size / 2;
+	for (const L of F.letters) { const p = L.mesh.position; assert(Math.abs(p.x) > hs || p.y > hs, `over the picture: ${p.x.toFixed(3)} ${p.y.toFixed(3)}`); }
+	const rT = Math.hypot(F.letters[F.letters.length - 1].base.x, F.letters[F.letters.length - 1].base.y), rP = Math.hypot(F.letters[0].base.x, F.letters[0].base.y);
+	assert(rT > rP, 'title outside, place inside');
+	assert(F.letters[0].mat.color.r > 0.9 && F.letters[0].mat.metalness === 1, 'gold');
+	F.dispose();
+});
+await row('finale: a record adds sparks, a glowing frame, a third line of letters; no record, none of that', async () => {
+	const { loadFont } = await import('puzzle/letters'); await loadFont();
+	const run = rec => { const b = mkBoard(8); b.gather(); const F = createFinale({ board: b, root: b.root, photoTex: new THREE.Texture(), from: 0, getCamera: null, texts: { title: 'Lamp', place: 'Ort' }, record: rec }); for (let i = 0; i < 60 * 5; i++) F.update(1 / 60); return { F, b }; };
+	const a = run(false), r = run(true);
+	assert(a.F.letters.length === 7 && r.F.letters.length === 7 + 13, 'the record line: ' + r.F.letters.length);
+	const pts = o => o.b.root.children.find(c => c.isPoints);
+	assert(!pts(a), 'no sparks without a record'); assert(pts(r), 'sparks');
+	const col = pts(r).geometry.attributes.color.array; let lit = 0; for (let i = 0; i < col.length; i += 3) if (col[i] > 0) lit++;
+	assert(lit > 20, 'sparks in the air: ' + lit);
+	const fr = r.F.show.children.find(m => m.isMesh && m.material.emissive && m.material.emissiveIntensity > 0.04 && m.geometry.type === 'BoxGeometry'); assert(fr, 'frame glows');
+	r.F.dispose(); assert(!pts(r), 'sparks cleaned up');
+});
+await row('best times: saved per photo and size, a record only when faster', async () => {
+	const { saveBest, loadBest, clearGame } = await import('puzzle/save'); const id = 'bench-best-' + Math.random();
+	let r = await saveBest(id, 8, 300); assert(r.record && r.best[8] === 300, 'first time is a record');
+	r = await saveBest(id, 8, 350); assert(!r.record && r.best[8] === 300, 'slower: not');
+	r = await saveBest(id, 8, 200); assert(r.record && r.best[8] === 200, 'faster: yes');
+	r = await saveBest(id, 12, 900); assert(r.record && r.best[8] === 200 && r.best[12] === 900, 'sizes apart');
+	assert((await loadBest(id))[12] === 900, 'persisted'); assert(Object.keys(await loadBest('nothing-yet')).length === 0);
+	const { bestRows } = await import('puzzle/win'); const rows = bestRows(r.best, 12);
+	assert(rows.length === 3 && rows[0].pieces === 64 && rows[1].mine && rows[2].text === '—' && rows[0].text === '3:20 min', 'rows: ' + JSON.stringify(rows));
+});
+
 // ---------------------------------------------------------------- the menu (phase 5)
 const mkMenu = () => {
 	const A = fakeHand('right'), B = fakeHand('left'), scene = new THREE.Scene(), log = [];

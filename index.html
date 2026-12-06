@@ -51,6 +51,9 @@
 		#done h2 { font-size: 28px; font-weight: 650; letter-spacing: -.01em; }
 		#done p { color: var(--mute); margin-top: 4px; }
 		#done .meta { margin-top: 10px; font-size: 13px; letter-spacing: .06em; color: var(--accent); }
+		#done .meta.sub { margin-top: 4px; color: var(--mute); letter-spacing: .02em; font-size: 12px; }
+		#done .meta.record { color: #ffd36a; font-weight: 650; }
+		#done.record { box-shadow: 0 0 0 1.5px #ffcf5a, 0 0 40px rgba(255,190,60,.35); }
 		#done button { margin-top: 14px; }
 		#msg { position: fixed; inset: 0; display: grid; place-items: center; color: var(--mute); text-align: center; padding: 24px; }
 	</style>
@@ -87,16 +90,17 @@
 	<button id="xr" class="glass" hidden>In XR starten</button>
 	<p id="help" hidden>Ziehen: Teil bewegen · Mausrad / zwei Finger: drehen · Rechtsklick / langer Druck: umdrehen</p>
 	<aside id="done" class="glass">
-		<div class="eyebrow">Gelöst</div>
 		<h2 id="d-title"></h2>
 		<p id="d-desc"></p>
-		<div class="meta" id="d-meta"></div>
+		<div class="meta" id="d-time"></div>
+		<div class="meta sub" id="d-meta"></div>
+		<div class="meta sub" id="d-best"></div>
 		<button class="primary" id="d-again" style="padding:12px 22px">Nochmal</button>
 	</aside>
 
 	<script>
-		const V = '0.1.8';
-		const modules = ['analyze', 'board', 'box', 'cut', 'data', 'hands', 'input2d', 'menu', 'piece', 'save', 'sound', 'stage', 'sweep', 'table', 'win', 'xr'];
+		const V = '0.1.9';
+		const modules = ['analyze', 'board', 'box', 'cut', 'data', 'hands', 'input2d', 'letters', 'menu', 'piece', 'save', 'sound', 'stage', 'sweep', 'table', 'win', 'xr'];
 		const imports = { three: '/res/vendor/three.module.js', puzzle: `/puzzle/res/puzzle/main.js?v=${V}` };
 		for (const m of modules) imports[`puzzle/${m}`] = `/puzzle/res/puzzle/${m}.js?v=${V}`;
 		const map = document.createElement('script');
