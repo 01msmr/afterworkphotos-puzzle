@@ -663,6 +663,36 @@ await row('table hands: a ring (palm raised) does not spread, a flat hand does n
 	assert(Math.abs(b.pieces[10].wpos.x - 0.3) < 0.1 && Math.hypot(b.pieces[10].wpos.x - b.pieces[11].wpos.x, b.pieces[10].wpos.z - b.pieces[11].wpos.z) > 0.018, 'spread, not carried along');
 });
 
+// ---------------------------------------------------------------- the finale (phase 6)
+const { createFinale } = await import('puzzle/win');
+await row('finale: the seams close from the last one outwards, the pieces vanish behind one picture, the frame appears (2D: it stays on the table)', () => {
+	const b = mkBoard(8); b.gather(); const ps = b.pieces;
+	const F = createFinale({ board: b, root: b.root, photoTex: new THREE.Texture(), from: 5, getCamera: null });
+	assert(F.show.parent === b.root && ps.every(p => p.mesh.visible), 'pieces still there at first');
+	for (let i = 0; i < 30; i++) F.update(1 / 60);
+	assert(ps.every(p => p.mesh.visible) && !F.done, 'half way');
+	for (let i = 0; i < 40; i++) F.update(1 / 60);
+	assert(ps.every(p => !p.mesh.visible), 'pieces hidden behind the picture');
+	assert(F.done, 'no headset: that is all'); assert(F.show.children.every(m => m.visible), 'frame');
+	near(F.show.position.distanceTo(new THREE.Vector3(0, 0, 0)), 0, 0.2, 'on the table');
+	F.dispose(); assert(ps.every(p => p.mesh.visible) && !F.show.parent, 'a new game gets its pieces back');
+});
+await row('finale: in the headset the picture rises, stands up, and floats 1 m in front of the player at eye height, facing them, upright', () => {
+	const b = mkBoard(8); b.gather();
+	const cam = new THREE.PerspectiveCamera(); cam.position.set(1, 1.5, 2); cam.rotation.y = -0.4; cam.updateMatrixWorld(true);
+	let done = 0; const F = createFinale({ board: b, root: b.root, photoTex: new THREE.Texture(), from: 0, getCamera: () => cam }); F.onDone = () => done++;
+	for (let i = 0; i < 70; i++) F.update(1 / 60);
+	assert(!F.done && F.target, 'rising');
+	for (let i = 0; i < 20; i++) F.update(1 / 60); const mid = F.show.position.y; assert(mid > 0.1, 'in the air');
+	for (let i = 0; i < 80; i++) F.update(1 / 60);
+	assert(F.done && done === 1, 'arrived once');
+	const fwd = new THREE.Vector3(0, 0, -1).applyQuaternion(cam.quaternion).setY(0).normalize();
+	near(F.show.position.distanceTo(cam.position.clone().addScaledVector(fwd, 1).setY(1.5)), 0, 1e-6, '1 m ahead, eye height');
+	const nrm = new THREE.Vector3(0, 1, 0).applyQuaternion(F.show.quaternion), top = new THREE.Vector3(0, 0, -1).applyQuaternion(F.show.quaternion);
+	assert(nrm.dot(cam.position.clone().sub(F.show.position).normalize()) > 0.99, 'faces the player');
+	assert(top.y > 0.99, 'upright'); near(F.show.scale.x * b.size, 0.7, 1e-6, '70 cm wide');
+});
+
 // ---------------------------------------------------------------- the menu (phase 5)
 const mkMenu = () => {
 	const A = fakeHand('right'), B = fakeHand('left'), scene = new THREE.Scene(), log = [];

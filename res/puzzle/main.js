@@ -9,7 +9,7 @@ import { pieceMaterial } from 'puzzle/piece';
 import { createInput2D } from 'puzzle/input2d';
 import { loadGame, saveSoon, clearGame } from 'puzzle/save';
 import { sound } from 'puzzle/sound';
-import { winWave, infoLines, infoCard } from 'puzzle/win';
+import { winWave, infoLines, infoCard, createFinale } from 'puzzle/win';
 
 const $ = id => document.getElementById(id);
 const params = new URLSearchParams(location.search);
@@ -20,7 +20,7 @@ const table = createTable(root);
 const app = { stage, table, board: null, photo: null, xr: null, debug: params.has('debug') };
 window.puzzle = app; // the bench and the console reach in here
 
-let photoTex = null, iconTex = null, iconBitmap = null, bitmap = null, material = null, input = null, saved = null, N = 12, card = null;
+let finale = null, photoTex = null, iconTex = null, iconBitmap = null, bitmap = null, material = null, input = null, saved = null, N = 12, card = null;
 const maxAniso = Math.min(8, renderer.capabilities.getMaxAnisotropy());
 
 // ---- the 2D camera: straight down, the picture's top at the screen's top ---------------------
@@ -38,6 +38,7 @@ function startGame(n, restore) {
 	if (app.xr && app.xr.beforeNewGame) app.xr.beforeNewGame();
 	if (app.board) { app.board.dispose(); material.normalMap && material.normalMap.dispose(); material.dispose(); }
 	if (card) { root.remove(card); card = null; }
+	if (finale) { finale.dispose(); finale = null; }
 	N = n;
 	material = pieceMaterial({ photo: photoTex, icon: iconTex, size: n * S });
 	const seed = restore ? restore.seed : (Math.random() * 2 ** 32) >>> 0;
@@ -70,7 +71,15 @@ function won(from) {
 	$('d-desc').textContent = app.photo.desc || '';
 	$('d-meta').textContent = `${dateText(app.photo.taken)} · ${lines[lines.length - 1]}`;
 	setTimeout(() => $('done').classList.add('on'), 900);
-	if (renderer.xr.isPresenting) { card = infoCard(lines); card.position.set(0, 0.5, b.size / 2 + 0.1); card.rotation.x = -0.5; root.add(card); }
+	const xr = renderer.xr.isPresenting;
+	finale = createFinale({ board: b, root, photoTex, from, getCamera: xr ? () => renderer.xr.getCamera() : null });
+	finale.onDone = F => {
+		if (!xr || !F.target) return;
+		card = infoCard(lines);
+		card.position.copy(F.target.pos); card.position.y -= F.target.scale * b.size / 2 + 0.13;
+		const eye = new THREE.Vector3(); renderer.xr.getCamera().getWorldPosition(eye); card.lookAt(root.worldToLocal(eye));
+		root.add(card);
+	};
 }
 
 let lastHud = 0;
@@ -92,6 +101,7 @@ let last = performance.now();
 renderer.setAnimationLoop(() => {
 	const now = performance.now(), dt = Math.min(0.05, (now - last) / 1000); last = now;
 	if (app.board) { app.board.update(dt); hud(); }
+	if (finale) finale.update(dt);
 	if (app.xr) app.xr.update(dt);
 	renderer.render(scene, camera);
 });
@@ -174,3 +184,4 @@ async function offerXR() {
 
 export { startGame };
 app.startGame = startGame;
+app.finale = () => finale;

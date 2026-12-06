@@ -142,7 +142,7 @@ Jede Phase endet mit grünem Prüfstand (`tests/puzzle.html`) und einem Eintrag 
 - Hinweise (3): ein loses Teil, das an die größte Gruppe passt, und sein Zielort pulsieren 3 s.
 - **Fertig, wenn:** kompletter Ablauf Schachtel → Lösen im Headset ohne 2D-Overlay geht.
 
-### Phase 6 — Gewinner-Animation
+### Phase 6 — Gewinner-Animation (gebaut bis auf Stufe 3: Parallaxe wartet auf Tiefen-Maps aus AWP)
 1. **Nähte schließen (≈ 1 s):** Nähte leuchten, von der letzten Einraststelle ausgehend, und verschwinden. Umsetzung: alle Teile in eine Mesh zusammenführen, Fugen als Distanzfeld im Shader ausblenden.
 2. **Aufrichten (≈ 1,5 s):** Bild hebt sich, richtet sich auf, bekommt einen schlichten Rahmen, schwebt 1 m vor den Spieler auf Augenhöhe.
 3. **Tiefe:** Bild wird zum Fenster mit Parallaxe (unterteilte Ebene, Vertex-Verschiebung aus Tiefen-Map). Darunter: Ort, Beschreibung, Datum, Zeit.

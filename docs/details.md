@@ -1,6 +1,6 @@
 # How it works
 
-Status: phases 0–5 of `PLAN.md` are built and pass the bench; the hand code has only been driven with made-up joints, **never on a Quest**. Phases 6–7 (win animation, polish) are open; `win.js` only does the light wave and the title.
+Status: phases 0–5 of `PLAN.md` are built and pass the bench; the hand code has only been driven with made-up joints, **never on a Quest**. Phase 6 (finale) is built; phase 7 (polish) is open; `win.js` only does the light wave and the title.
 
 ## Decisions that differ from the first plan (2026-12-05)
 
@@ -52,6 +52,13 @@ Five fingertips within 1.2 cm of the table (hysteresis 2 cm), not pinching, tell
 - **Carry:** a ring with nothing held in the other hand takes the groups inside it when the posture begins, moves them with the hand's centre, they sink onto whatever lies below (`restFor`); lifting the fingers settles them (and may click).
 - **Spread:** a flat hand moving faster than 1 cm/s pushes single pieces inside its outline apart where they overlap (< 0.88·S; the upper one moves, 1.5× the hand's step, at least 0.4 mm/frame) and they settle: heaps become scatters. Outside the outline nothing moves.
 
+## The finale (`win.js`, phase 6)
+
+`board.onWin` → `winWave` (each piece flashes, from the last seam outwards) and `createFinale` (`main.js` keeps it, updates it in the loop, disposes it with the next game).
+1. **Seams close (1 s):** one plane with the photo (same texture/transform as the pieces) lies 0.3 mm above the pieces; its fragment shader reveals it as a disc growing from the last seam (`uC`, `uR`, soft edge 5 cm). Then the pieces are hidden, the cream frame (1.2 cm wide) appears. No merged mesh / distance field — the plane is the simpler equivalent.
+2. **Rise (1.5 s, headset only):** the picture (scaled to 70 cm wide) lifts 12 cm on the way, stands up and ends 1 m in front of the player at eye height (horizontal view direction at that moment), facing them, upright. `infoCard` (place, description, date, time) then hangs 13 cm below it. In 2D the picture stays on the table; the DOM card says the same.
+3. **Depth/parallax: not built** — it needs depth maps from AWP's ingest (a change in the AWP repo, to agree with Uli).
+
 ## Calibration (`table.js`, `xr.js`)
 
 Palm down (normal·up < −0.8), every one of the 25 joints within **1 cm** in height, the palm still (≤ 1.2 cm drift) for **1 s** → table height = mean joint height − mean joint radius; the board's origin goes to the palm, its −z (the picture's top) to the fingers' direction. A ring around the hand shows progress. The board stays hidden until then. Afterwards, **both** hands flat for a second lay the table again. Palm normal sign depends on handedness (see below).
@@ -71,7 +78,7 @@ Palm down (normal·up < −0.8), every one of the 25 joints within **1 cm** in h
 
 ## The bench (`tests/puzzle.html`)
 
-Boot, modules served with `?v=`, data picking, cut (area, shared edges, determinism), piece geometry, all-home = won, snap tolerances (7/9 mm, 5/7°, face down never), chained snapping, held vs landed, dropping (flat, slow fall, stacking, table clamp), flip, scatter, hints, save round-trip, size suggestion for three reference photos, hands (pinch hysteresis, grab offset, empty pinch, nearest/topmost, double tap, lost tracking, tablecloth, One-Euro, palm normal), calibration (flat / bent / palm up / moving / two hands), the box (packed, carried, lid off/on, pour thresholds, lid on pours nothing, righting, spilled pieces stack, which thing a pinch takes), the menu (opens/closes, never from a pinch or palm-down, press once, beside/behind), hands on the table (dial, ring carry, ring does not spread, flat hand spreads and does not carry), lid shape, fill-dependent pour, heap cap and leaning. Add a line with every behaviour change.
+Boot, modules served with `?v=`, data picking, cut (area, shared edges, determinism), piece geometry, all-home = won, snap tolerances (7/9 mm, 5/7°, face down never), chained snapping, held vs landed, dropping (flat, slow fall, stacking, table clamp), flip, scatter, hints, save round-trip, size suggestion for three reference photos, hands (pinch hysteresis, grab offset, empty pinch, nearest/topmost, double tap, lost tracking, tablecloth, One-Euro, palm normal), calibration (flat / bent / palm up / moving / two hands), the box (packed, carried, lid off/on, pour thresholds, lid on pours nothing, righting, spilled pieces stack, which thing a pinch takes), the menu (opens/closes, never from a pinch or palm-down, press once, beside/behind), the finale (seal, hidden pieces, rise in front of the player), hands on the table (dial, ring carry, ring does not spread, flat hand spreads and does not carry), lid shape, fill-dependent pour, heap cap and leaning. Add a line with every behaviour change.
 
 ## Size suggestion
 
