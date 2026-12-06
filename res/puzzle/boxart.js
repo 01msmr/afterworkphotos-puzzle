@@ -64,7 +64,7 @@ export function drawArt(c, photo = null) {
 		g.fillStyle = 'rgba(244,239,230,.96)';
 		for (let i = 0; i < 3; i++) for (let j = 0; j < 3; j++) {
 			const mid = i === 1 && j === 1;   // the middle one, the chosen puzzle: bigger, lying on the table
-			drawMiniBox(g, bx + (i + 0.5) * cell, by + (j + 0.5) * cell, cell * (mid ? 1.15 : 0.78), mid, mid ? 1 : 0.75);
+			drawMiniBox(g, bx + (i + 0.5) * cell, by + (j + 0.5) * cell, cell * (mid ? 1.15 : 0.78), mid, mid ? 1 : 0.66);
 		} }
 	return c;
 }

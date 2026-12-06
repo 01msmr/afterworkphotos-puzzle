@@ -7,6 +7,7 @@ import { Box } from 'puzzle/box';
 import { sound } from 'puzzle/sound';
 import { t } from 'puzzle/i18n';
 import { createPoker } from 'puzzle/settings';
+import { createWall } from 'puzzle/wall';
 
 function textPlane(text, w = 0.5) {
 	const c = document.createElement('canvas'); c.width = 1024; c.height = 256;
@@ -69,6 +70,14 @@ export async function startXR({ app, fitCamera, input, onEnd }) {
 	// first: one hand; later: both hands flat for a moment lays the table again
 	let cal = createCalibrator({ hands, handedness: hand, need: 1, done: r => { apply(r); cal = createCalibrator({ hands, handedness: hand, need: 2, done: apply }); } });
 
+	// the photo choice: a wall in the air, opened by the title on the lid
+	const wall = createWall({ scene, renderer, catalog: app.catalog, onPick: p => app.pick(p), current: () => app.photo, busy: () => !!(app.box && app.box.running) });
+	app.chooseInXR = () => {
+		if (wall.isOpen) { wall.close(); return; }
+		const cam = renderer.xr.getCamera(), hp = new THREE.Vector3(), d = new THREE.Vector3();
+		cam.getWorldPosition(hp); cam.getWorldDirection(d); d.y = 0; d.normalize();
+		wall.open(hp, root.position.y, d);
+	};
 	const poker = createPoker({ hands, getPanels: () => (app.box ? app.box.panels : []), onChoose: () => app.box && app.box.syncSettings() });
 	const v = new THREE.Vector3(), dir = new THREE.Vector3();
 	const api = {
@@ -88,7 +97,7 @@ export async function startXR({ app, fitCamera, input, onEnd }) {
 				const flat = hands.map(hd => hd.joints && hd.joints['middle-finger-metacarpal']).filter(Boolean)[0];
 				if (flat) ring.position.copy(flat.position);
 			}
-			if (calibrated) { hs.update(dt); if (app.box) app.box.update(dt); poker.update(dt); }
+			if (calibrated) { hs.update(dt); if (app.box) app.box.update(dt); poker.update(dt); wall.update(dt, hands); }
 		},
 		// a new game replaces the board: the box stays where it is, filled again — its piece-count
 		// buttons then show the new choice (a restored game has no box)
@@ -104,7 +113,7 @@ export async function startXR({ app, fitCamera, input, onEnd }) {
 		hands: hs,
 	};
 	session.addEventListener('end', () => {
-		hs.dispose(); hands.forEach(h => scene.remove(h)); scene.remove(prompt, ring);
+		wall.dispose(); app.chooseInXR = null; hs.dispose(); hands.forEach(h => scene.remove(h)); scene.remove(prompt, ring);
 		if (app.box) { const full = app.box.full; app.box.dispose(); app.box = null; if (full) app.board.scatter(); }
 		root.position.set(0, 0, 0); root.rotation.set(0, 0, 0); root.visible = true;
 		scene.background = bg; renderer.setClearAlpha(1); table.setPassthrough(false);
