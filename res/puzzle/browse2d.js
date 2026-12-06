@@ -1,19 +1,51 @@
 // Choosing the photo on a screen: the same catalog as the headset's wall (catalog.js), drawn as page —
 // a year range, place chips, a grid of the 200 px thumbnails. Newest first.
 import { t, onLang } from 'puzzle/i18n';
-import { thumbUrl } from 'puzzle/catalog';
+import { boxCard } from 'puzzle/boxcard';
 
 export function createBrowse2D({ catalog, onPick, current }) {
 	const el = document.getElementById('browse'), imgs = new Map();
 	el.innerHTML = `
 		<div class="bbar glass"><h2 id="b-title"></h2><span id="b-count"></span><button class="ghost" id="b-reset"></button><button class="ghost" id="b-close"></button></div>
 		<div class="bfilter glass">
-			<div class="byears"><span id="b-years"></span><b id="b-from"></b><input type="range" id="b-r1"><input type="range" id="b-r2"><b id="b-to"></b></div>
+			<div class="byears"><span id="b-years"></span><b id="b-from"></b>
+				<div id="b-track"><div id="b-hist"></div><div id="b-sel"></div><i class="grip" id="b-h1" tabindex="0"></i><i class="grip" id="b-h2" tabindex="0"></i><div id="b-ticks"></div></div>
+			<b id="b-to"></b></div>
 			<div class="bplaces" id="b-places"></div>
 		</div>
 		<div id="b-grid"></div>`;
-	const $ = id => el.querySelector('#' + id), r1 = $('b-r1'), r2 = $('b-r2'), grid = $('b-grid');
-	for (const r of [r1, r2]) { r.min = catalog.lo; r.max = catalog.hi; r.step = 1; }
+	const $ = id => el.querySelector('#' + id), grid = $('b-grid'), track = $('b-track'), span = Math.max(1, catalog.hi - catalog.lo);
+	// the year bar: a histogram of the photos per year, two grips that bound the range
+	const yc = catalog.yearCounts(), top = Math.max(...Object.values(yc));
+	for (let y = catalog.lo; y <= catalog.hi; y++) {
+		const bar = document.createElement('div'); bar.style.height = Math.max(3, Math.round(100 * (yc[y] || 0) / top)) + '%'; $('b-hist').appendChild(bar);
+		const tk = document.createElement('span'); tk.textContent = String(y).slice(2); $('b-ticks').appendChild(tk);
+	}
+	const pct = y => ((y - catalog.lo + 0.5) / (span + 1)) * 100;
+	const yearAt = x => { const r = track.getBoundingClientRect(); return Math.round(catalog.lo + Math.min(1, Math.max(0, (x - r.left) / r.width)) * (span + 1) - 0.5); };
+	let drag = null;
+	const move = e => {
+		if (!drag) return; const y = yearAt(e.clientX), s = catalog.state;
+		drag === 1 ? catalog.setYears(Math.min(y, s.to), s.to) : catalog.setYears(s.from, Math.max(y, s.from));
+	};
+	for (const [id, n] of [['b-h1', 1], ['b-h2', 2]]) {
+		const h = $(id);
+		h.onpointerdown = e => { drag = n; h.setPointerCapture(e.pointerId); e.preventDefault(); };
+		h.onpointermove = move; h.onpointerup = h.onpointercancel = () => { drag = null; };
+		h.onkeydown = e => { const s = catalog.state, d = e.key === 'ArrowLeft' ? -1 : e.key === 'ArrowRight' ? 1 : 0; if (d) n === 1 ? catalog.setYears(Math.min(s.from + d, s.to), s.to) : catalog.setYears(s.from, Math.max(s.to + d, s.from)); };
+	}
+	track.onpointerdown = e => {          // a tap on the bar moves the nearer grip there
+		if (e.target.classList.contains('grip')) return; const y = yearAt(e.clientX), s = catalog.state;
+		Math.abs(y - s.from) <= Math.abs(y - s.to) ? catalog.setYears(Math.min(y, s.to), s.to) : catalog.setYears(s.from, Math.max(y, s.from));
+	};
+	// a tile is a box, drawn when it comes near the screen (boxcard.js)
+	const watch = new IntersectionObserver(es => {
+		for (const e of es) if (e.isIntersecting && !e.target.firstChild) {
+			const p = catalog.byId(e.target.dataset.id); if (!p) continue;
+			boxCard(p, 256).then(c => { if (!e.target.firstChild) { c.className = 'cardimg'; e.target.appendChild(c.cloneNode ? copy(c) : c); } }).catch(() => {});
+		}
+	}, { root: grid, rootMargin: '300px' });
+	const copy = c => { const d = document.createElement('canvas'); d.width = c.width; d.height = c.height; d.getContext('2d').drawImage(c, 0, 0); d.className = 'cardimg'; return d; };
 	const label = p => p || t('unknownPlace');
 	function chips() {
 		const box = $('b-places'); box.textContent = '';
@@ -27,9 +59,8 @@ export function createBrowse2D({ catalog, onPick, current }) {
 		for (const p of list) {
 			let b = imgs.get(p.id);
 			if (!b) {
-				b = document.createElement('button'); b.className = 'tile'; b.title = `${p.desc || ''} ${p.place || ''}`.trim();
-				const im = document.createElement('img'); im.loading = 'lazy'; im.decoding = 'async'; im.alt = ''; im.src = thumbUrl(p); b.appendChild(im);
-				b.onclick = () => { close(); onPick(p); }; imgs.set(p.id, b);
+				b = document.createElement('button'); b.className = 'tile'; b.title = `${p.desc || ''} ${p.place || ''}`.trim(); b.dataset.id = p.id;
+				b.onclick = () => { close(); onPick(p); }; imgs.set(p.id, b); watch.observe(b);
 			}
 			b.classList.toggle('now', !!current() && current().id === p.id); nodes.push(b);
 		}
@@ -39,11 +70,11 @@ export function createBrowse2D({ catalog, onPick, current }) {
 	}
 	function text() { $('b-title').textContent = t('browseTitle'); $('b-years').textContent = t('yearsLbl'); $('b-reset').textContent = t('resetFilter'); $('b-close').textContent = t('closeBtn'); }
 	function sync() {
-		const s = catalog.state; r1.value = s.from; r2.value = s.to; $('b-from').textContent = s.from; $('b-to').textContent = s.to;
+		const s = catalog.state; $('b-from').textContent = s.from; $('b-to').textContent = s.to;
+		$('b-h1').style.left = pct(s.from) + '%'; $('b-h2').style.left = pct(s.to) + '%'; $('b-sel').style.left = pct(s.from) + '%'; $('b-sel').style.right = (100 - pct(s.to)) + '%';
+		[...$('b-hist').children].forEach((b, i) => b.classList.toggle('in', catalog.lo + i >= s.from && catalog.lo + i <= s.to));
 		$('b-reset').hidden = !catalog.filtered; chips(); cards();
 	}
-	const years = () => catalog.setYears(+r1.value, +r2.value);
-	r1.oninput = r2.oninput = years;
 	$('b-reset').onclick = () => catalog.reset(); $('b-close').onclick = close;
 	catalog.onChange(sync); onLang(() => { text(); sync(); });
 	function open() { text(); sync(); el.hidden = false; requestAnimationFrame(() => el.classList.remove('gone')); }

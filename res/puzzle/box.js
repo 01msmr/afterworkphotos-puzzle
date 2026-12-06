@@ -9,10 +9,9 @@ import * as THREE from 'three';
 import { T, cardboardNormal } from 'puzzle/piece';
 import { ChoicePanel, drawPiece } from 'puzzle/settings';
 import { t } from 'puzzle/i18n';
+import { BOX, ART, paintField, drawArt, drawWall, loadBrandFont } from 'puzzle/boxart';
 
-export const BOX = { w: 0.18, h: 0.06, wall: 0.004, clear: 0.0015 };
-BOX.lidW = BOX.w + 2 * (BOX.clear + BOX.wall);   // the lid's inner width = the box's outer width + play
-BOX.lidH = BOX.h + BOX.wall;                     // the same shape, only wider: it reaches down to the table
+export { BOX } from 'puzzle/boxart';
 export const POUR_FULL_DEG = 75, POUR_EMPTY_DEG = 105, POUR_RATE = 45;   // tip that starts the pour (full box, empty box); pieces per second
 export const BOX_BACK_SHARE = 0;                 // pieces that leave the box face down (0 = all face up)
 const UP = new THREE.Vector3(0, 1, 0), FLIP_X = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(1, 0, 0), Math.PI);
@@ -39,58 +38,12 @@ function tray(w, h, wall, mat, parent) {
 	part(wall, h, w - 2 * wall, (w - wall) / 2, h / 2, 0); part(wall, h, w - 2 * wall, -(w - wall) / 2, h / 2, 0);
 }
 
-// ---- the printing: all in plane units of the lid's top (x right, y up the picture), metres
-export const BRAND = 'Afterwork Puzzles';
-const ART = { photo: 0.134, photoY: 0.0065, frame: 0.0035 };   // the photo's side, its centre's offset below the middle (y = -photoY), the gap to the thin frame line
-// a quatrefoil pattern like the border of a puzzle box, faint on teal
-function paintField(g, W, H, step) {
-	const grad = g.createLinearGradient(0, 0, W, H); grad.addColorStop(0, '#0e4562'); grad.addColorStop(1, '#16546f');
-	g.fillStyle = grad; g.fillRect(0, 0, W, H);
-	g.strokeStyle = 'rgba(255,255,255,.075)'; g.lineWidth = Math.max(1.5, step * 0.03);
-	for (let y = -step; y < H + step; y += step) for (let x = -step; x < W + step; x += step) {
-		const cx = x + step / 2, cy = y + step / 2, r = step * 0.24, d = step * 0.17;
-		for (const [ox, oy] of [[d, 0], [-d, 0], [0, d], [0, -d]]) { g.beginPath(); g.arc(cx + ox, cy + oy, r, 0, Math.PI * 2); g.stroke(); }
-		g.beginPath(); g.arc(cx, cy, step * 0.46, 0, Math.PI * 2); g.stroke();
-	}
-}
 function printedPattern() {
 	const c = document.createElement('canvas'); c.width = c.height = 256;
 	paintField(c.getContext('2d'), 256, 256, 64);
 	const tx = new THREE.CanvasTexture(c); tx.colorSpace = THREE.SRGBColorSpace; tx.wrapS = tx.wrapT = THREE.RepeatWrapping; tx.anisotropy = 4;
 	return tx;
 }
-function drawArt(c) {
-	const g = c.getContext('2d'), k = 1024 / BOX.lidW;
-	paintField(g, 1024, 1024, 118);
-	const half = ART.photo / 2 + ART.frame;                      // the thin light line round the photo
-	g.strokeStyle = 'rgba(255,255,255,.6)'; g.lineWidth = 2.5;
-	g.strokeRect((BOX.lidW / 2 - half) * k, (BOX.lidW / 2 + ART.photoY - half) * k, 2 * half * k, 2 * half * k);
-	// the maker's name, up the left margin like a box's spine lettering
-	const mid = (BOX.lidW / 2 - half) / 2 * k;
-	g.save(); g.translate(mid, (BOX.lidW / 2 + ART.photoY) * k); g.rotate(-Math.PI / 2);
-	g.fillStyle = 'rgba(244,239,230,.94)'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.font = `700 ${Math.round(mid * 0.84)}px ${FAMILY}, system-ui, sans-serif`;
-	g.fillText(BRAND, 0, 0); g.restore();
-	return c;
-}
-
-function drawWall(c) {
-	const g = c.getContext('2d'), h = c.height;
-	g.fillStyle = 'rgba(244,239,230,.94)'; g.textBaseline = 'middle'; g.textAlign = 'left';
-	g.clearRect(0, 0, c.width, h); const text = BRAND; let fs = h * 0.6, w, icon, gap;
-	for (;;) {     // as large as fits, text and icon in the width with a margin
-		g.font = `700 ${Math.round(fs)}px ${FAMILY}, system-ui, sans-serif`;
-		w = g.measureText(text).width; icon = fs * 1.3; gap = fs * 0.6;
-		if (w + gap + icon <= 1024 * 0.92) break; fs *= 0.95;
-	}
-	const x = (1024 - (w + gap + icon)) / 2;
-	g.fillText(text, x, h * 0.52);
-	drawPiece(g, x + w + gap + icon / 2, h * 0.52, icon, '#ffcf5a');
-}
-// the box's lettering: a humanist sans like a real puzzle box's (Carlito Bold, OFL, subset — brand.woff; brand-OFL.txt)
-const FAMILY = 'AWPBrand';
-let brandFont = null;
-const loadBrandFont = () => brandFont ||= new FontFace(FAMILY, `url(${new URL('brand.woff' + new URL(import.meta.url).search, import.meta.url)})`, { weight: '700' })
-	.load().then(f => { document.fonts.add(f); return f; });
 const canvasTex = (w, h, draw) => {
 	const c = document.createElement('canvas'); c.width = w; c.height = h; draw(c);
 	const tx = new THREE.CanvasTexture(c); tx.colorSpace = THREE.SRGBColorSpace; tx.anisotropy = 4; tx.userData.draw = () => { draw(c); tx.needsUpdate = true; };
