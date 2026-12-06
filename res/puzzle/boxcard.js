@@ -34,7 +34,7 @@ function setup(size) {
 	scene.add(sun, sun.target); sun.target.position.set(0, 0.02, 0);
 	const ground = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.ShadowMaterial({ opacity: 0.42 })); ground.rotation.x = -Math.PI / 2; ground.receiveShadow = true; scene.add(ground);
 	const cam = new THREE.PerspectiveCamera(24, 1, 0.05, 5);
-	cam.position.set(0.03, 0.38, 0.5); cam.lookAt(0, 0.03, 0.01);   // nearly frontal, from a little above
+	cam.position.set(0.012, 0.36, 0.52); cam.lookAt(0, 0.03, 0.01);   // nearly frontal, from a little above
 	// a little reflection in the print: the same environment idea as the game's, plain here
 	R = { renderer, scene, cam, capMat, wallTex, wallC, size };
 	return R;
