@@ -694,9 +694,9 @@ await row('menu: a palm facing down, or a hand pinching, never opens it', () => 
 await row('menu: the other hand\'s finger pressing through a button runs it, once; hovering alone does nothing', () => {
 	const m = mkMenu(); m.palmUp(); for (let i = 0; i < 50; i++) m.menu.update(1 / 72);
 	m.tipAt(1, 0.005 + 0.03); m.menu.update(1 / 72); m.menu.update(1 / 72); assert(!m.log.length, 'hover');
-	m.tipAt(1, 0.005 + 0.002); m.menu.update(1 / 72); assert(m.log.join() === 'again', 'pressed: ' + m.log);
-	m.tipAt(1, 0.005 + 0.002); for (let i = 0; i < 10; i++) m.menu.update(1 / 72); assert(m.log.length === 1, 'held in the plane does not repeat');
-	m.tipAt(1, 0.005 + 0.04); m.menu.update(1 / 72); m.tipAt(3, 0.005 + 0.002); for (let i = 0; i < 40; i++) m.menu.update(1 / 72);
+	m.tipAt(1, 0.005 - 0.001); m.menu.update(1 / 72); assert(m.log.join() === 'again', 'pressed: ' + m.log);
+	m.tipAt(1, 0.005 - 0.001); for (let i = 0; i < 10; i++) m.menu.update(1 / 72); assert(m.log.length === 1, 'held in the plane does not repeat');
+	m.tipAt(1, 0.005 + 0.04); m.menu.update(1 / 72); m.tipAt(3, 0.005 - 0.001); for (let i = 0; i < 40; i++) m.menu.update(1 / 72);
 	assert(m.log.join() === 'again,quit', 'another button after the cooldown: ' + m.log);
 });
 await row('menu: a finger beside the panel, or behind it, presses nothing', () => {

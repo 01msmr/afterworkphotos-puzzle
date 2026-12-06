@@ -5,7 +5,7 @@ import * as THREE from 'three';
 import { isValid, palmFrame, joint, pinchDistance } from 'puzzle/hands';
 
 export const SHOW_AFTER = 0.5, HIDE_AFTER = 0.4;
-export const PRESS_NEAR = 0.004, PRESS_ARM = 0.015, HOVER_Z = 0.035, COOLDOWN = 0.5;
+export const PRESS_NEAR = 0, PRESS_ARM = 0.015, HOVER_Z = 0.035, COOLDOWN = 0.5;
 const W = 0.17, ROW = 0.05, GAP = 0.008, PAD = 0.012;
 
 export function createMenu({ scene, hands, handedness, getCamera, items, sound }) {
