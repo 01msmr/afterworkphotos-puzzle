@@ -48,11 +48,18 @@
 
 		#done { position: fixed; left: 50%; bottom: max(28px, env(safe-area-inset-bottom)); transform: translate(-50%, 30px); opacity: 0; transition: .8s cubic-bezier(.2, .8, .2, 1); border-radius: 26px; padding: 20px 26px; text-align: center; width: min(460px, calc(100% - 28px)); pointer-events: none; }
 		#done.on { transform: translate(-50%, 0); opacity: 1; pointer-events: auto; }
-		#done h2 { font-size: 28px; font-weight: 650; letter-spacing: -.01em; }
-		#done p { color: var(--mute); margin-top: 4px; }
+		#done h2 { font-size: 34px; font-weight: 700; letter-spacing: -.01em; }
+		#done.record h2 { color: #ffd36a; }
+		#d-best { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; margin-top: 4px; }
+		#d-best div { padding: 6px 4px; border-radius: 12px; font-size: 13px; color: var(--mute); }
+		#d-best b { display: block; font-size: 17px; font-weight: 650; color: var(--ink, #f4efe6); }
+		#d-best .mine { background: rgba(255,207,90,.14); color: #ffd36a; }
+		#d-best .mine b { color: #ffd36a; }
+		.lang { font-size: 12px; font-weight: 650; padding: 6px 10px; border-radius: 999px; }
+		#lang0 { position: absolute; right: 22px; top: 22px; }
+		.card { position: relative; }
 		#done .meta { margin-top: 10px; font-size: 13px; letter-spacing: .06em; color: var(--accent); }
 		#done .meta.sub { margin-top: 4px; color: var(--mute); letter-spacing: .02em; font-size: 12px; }
-		#done .meta.record { color: #ffd36a; font-weight: 650; }
 		#done.record { box-shadow: 0 0 0 1.5px #ffcf5a, 0 0 40px rgba(255,190,60,.35); }
 		#done button { margin-top: 14px; }
 		#msg { position: fixed; inset: 0; display: grid; place-items: center; color: var(--mute); text-align: center; padding: 24px; }
@@ -65,42 +72,43 @@
 	<section id="start" hidden>
 		<div class="card glass">
 			<canvas id="thumb" width="800" height="800"></canvas>
+			<button class="lang ghost" id="lang0" data-i18n="lang" data-i18n-title="langTitle" title="Deutsch / English">EN</button>
 			<div>
-				<div class="eyebrow">Puzzle des Tages</div>
-				<h1>Ein Foto, in Teile zerlegt</h1>
-				<p class="sub">Ort und Titel verraten wir erst, wenn es gelöst ist.</p>
+				<div class="eyebrow" data-i18n="eyebrow">Puzzle des Tages</div>
+				<h1 data-i18n="h1">Ein Foto, in Teile zerlegt</h1>
+				<p class="sub" data-i18n="sub">Ort und Titel verraten wir erst, wenn es gelöst ist.</p>
 			</div>
-			<div id="sizes" role="radiogroup" aria-label="Größe"></div>
+			<div id="sizes" role="radiogroup" data-i18n-aria="sizeAria" aria-label="Größe"></div>
 			<div class="go">
-				<button class="primary" id="play">Puzzle starten</button>
-				<button class="ghost" id="resume" hidden>Weiterspielen</button>
+				<button class="primary" id="play" data-i18n="start">Puzzle starten</button>
+				<button class="ghost" id="resume" hidden data-i18n="resume">Weiterspielen</button>
 			</div>
-			<p class="note" id="note">Am Tisch, in der Quest mit Handtracking — oder hier mit Maus und Finger.</p>
+			<p class="note" id="note" data-i18n="note">Am Tisch, in der Quest mit Handtracking — oder hier mit Maus und Finger.</p>
 		</div>
 	</section>
 
 	<header id="hud" hidden>
 		<div class="pill glass"><span id="time">0:00</span><span style="opacity:.3">·</span><span id="count">0 / 0</span></div>
 		<div class="pill glass">
-			<button id="hint" title="Hinweis (H)">Hinweis <span id="hints">3</span></button>
-			<button id="again" title="Neu mischen">Neu mischen</button>
-			<button id="menu" title="Größe wählen">Größe</button>
+			<button id="hint" title="Hinweis (H)" data-i18n-title="hintTitle"><span data-i18n="hint">Hinweis</span> <span id="hints">3</span></button>
+			<button id="again" title="Neu mischen" data-i18n-title="shuffle" data-i18n="shuffle">Neu mischen</button>
+			<button id="menu" title="Größe wählen" data-i18n-title="sizeTitle" data-i18n="size">Größe</button>
+			<button class="lang" title="Deutsch / English" data-i18n="lang" data-i18n-title="langTitle">EN</button>
 		</div>
 	</header>
 	<button id="xr" class="glass" hidden>In XR starten</button>
-	<p id="help" hidden>Ziehen: Teil bewegen · Mausrad / zwei Finger: drehen · Rechtsklick / langer Druck: umdrehen</p>
+	<p id="help" hidden data-i18n="help">Ziehen: Teil bewegen · Mausrad / zwei Finger: drehen · Rechtsklick / langer Druck: umdrehen</p>
 	<aside id="done" class="glass">
-		<h2 id="d-title"></h2>
-		<p id="d-desc"></p>
-		<div class="meta" id="d-time"></div>
+		<h2 id="d-time"></h2>
 		<div class="meta sub" id="d-meta"></div>
-		<div class="meta sub" id="d-best"></div>
-		<button class="primary" id="d-again" style="padding:12px 22px">Nochmal</button>
+		<div class="meta sub" data-i18n="fastest">Schnellste Zeiten</div>
+		<div id="d-best"></div>
+		<button class="primary" id="d-again" data-i18n="again" style="padding:12px 22px">Nochmal</button>
 	</aside>
 
 	<script>
-		const V = '0.1.10';
-		const modules = ['analyze', 'board', 'box', 'cut', 'data', 'hands', 'input2d', 'letters', 'menu', 'piece', 'save', 'sound', 'stage', 'sweep', 'table', 'win', 'xr'];
+		const V = '0.1.11';
+		const modules = ['analyze', 'board', 'box', 'cut', 'data', 'hands', 'i18n', 'input2d', 'letters', 'menu', 'piece', 'save', 'sound', 'stage', 'sweep', 'table', 'win', 'xr'];
 		const imports = { three: '/res/vendor/three.module.js', puzzle: `/puzzle/res/puzzle/main.js?v=${V}` };
 		for (const m of modules) imports[`puzzle/${m}`] = `/puzzle/res/puzzle/${m}.js?v=${V}`;
 		const map = document.createElement('script');

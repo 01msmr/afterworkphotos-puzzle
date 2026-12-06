@@ -6,10 +6,18 @@ import * as THREE from 'three';
 
 let font = null, loading = null;
 export const loadFont = () => loading ||= fetch(new URL('font.json' + new URL(import.meta.url).search, import.meta.url))
-	.then(r => r.json()).then(j => (font = j));
+	.then(r => r.json()).then(j => { font = j; depth = stdWidth() / 3; return j; });
 export const fontReady = () => font;
 
-const DEPTH = 0.3, geos = new Map();   // in em: real depth, with a bevel
+const BEVEL = 0.02, geos = new Map();   // in em
+// every letter is as deep as a third of the standard width — an H's — so the depth is the same for all
+let depth = 0;
+export const depthEm = () => depth;
+function stdWidth() {
+	const t = font.glyphs['H'].o.split(' '); let lo = Infinity, hi = -Infinity;
+	for (let i = 0, n = { M: 1, L: 1, Q: 2, C: 3 }, k = 0; i < t.length;) { const c = t[i++]; if (c === 'Z') continue; for (let j = 0; j < n[c]; j++) { const x = +t[i++]; i++; lo = Math.min(lo, x); hi = Math.max(hi, x); } }
+	return (hi - lo) / font.upm;
+}
 function glyph(ch) {
 	if (geos.has(ch)) return geos.get(ch);
 	const gl = font.glyphs[ch] || font.glyphs['?'], k = 1 / font.upm, adv = gl.a * k;
@@ -23,7 +31,7 @@ function glyph(ch) {
 			else if (c === 'Q') { const cx = n(), cy = n(); sp.quadraticCurveTo(cx, cy, n(), n()); }
 			else if (c === 'C') { const a = n(), b = n(), c2 = n(), d = n(); sp.bezierCurveTo(a, b, c2, d, n(), n()); }
 		}
-		const geo = new THREE.ExtrudeGeometry(sp.toShapes(font.ccw), { depth: DEPTH, bevelEnabled: true, bevelThickness: 0.025, bevelSize: 0.018, bevelSegments: 2, curveSegments: 6 });
+		const geo = new THREE.ExtrudeGeometry(sp.toShapes(font.ccw), { depth: depth - 2 * BEVEL, bevelEnabled: true, bevelThickness: BEVEL, bevelSize: 0.015, bevelSegments: 2, curveSegments: 6 });
 		geo.computeBoundingBox();
 		const b = geo.boundingBox;
 		r.cx = (b.min.x + b.max.x) / 2 - adv / 2;      // the solid's middle, from the middle of the advance on the baseline
@@ -51,7 +59,7 @@ function build(text, em, place) {   // place(centreOfAdvance m, i) → { pos, ro
 		const mat = gold(), mesh = new THREE.Mesh(g.geo, mat);
 		mesh.scale.setScalar(em); mesh.castShadow = true;
 		// the solid's middle: the baseline point plus its offset, turned with the letter
-		const base = new THREE.Vector3(pos.x + (g.cx * c - g.cy * s) * em, pos.y + (g.cx * s + g.cy * c) * em, DEPTH * em / 2);
+		const base = new THREE.Vector3(pos.x + (g.cx * c - g.cy * s) * em, pos.y + (g.cx * s + g.cy * c) * em, depth * em / 2);
 		mesh.position.copy(base); mesh.rotation.z = rotZ;
 		letters.push({ mesh, mat, rot: rotZ, base, i: letters.length, em });
 		group.add(mesh);

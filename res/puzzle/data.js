@@ -1,6 +1,7 @@
 // photos.json, the choice of photo, and the one way a picture becomes a texture.
 // The photos are AWP's: same origin (/puzzle/ lives under afterworkphotos.com), no CORS.
 import * as THREE from 'three';
+import { locale } from 'puzzle/i18n';
 
 export async function loadPhotos() {
 	const r = await fetch('/photos.json');
@@ -47,5 +48,5 @@ export function bitmapTexture(bitmap, { flip = true, repeat = false, anisotropy 
 }
 
 export function dateText(taken) {
-	return new Date(taken).toLocaleDateString('de-DE', { day: 'numeric', month: 'long', year: 'numeric' });
+	return new Date(taken).toLocaleDateString(locale(), { day: 'numeric', month: 'long', year: 'numeric' });
 }

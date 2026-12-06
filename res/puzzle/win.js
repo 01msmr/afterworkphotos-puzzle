@@ -5,7 +5,8 @@
 // (Depth parallax needs depth maps from AWP's ingest — not built.)
 import * as THREE from 'three';
 import { dateText } from 'puzzle/data';
-import { arcText, lineText, splitLines, textWidth, MAX_SPAN, fontReady, disposeLetters } from 'puzzle/letters';
+import { t } from 'puzzle/i18n';
+import { arcText, lineText, splitLines, fontReady, disposeLetters } from 'puzzle/letters';
 
 export function timeText(sec) {
 	const m = Math.floor(sec / 60), s = Math.floor(sec % 60);
@@ -29,26 +30,25 @@ export function winWave(board, fromIdx) {
 	}
 }
 
-// the time and the fastest times below the picture, as a card for the headset
+// below the picture, as a card for the headset: the time (gold for a record), the date, the fastest times for
+// each size, this size highlighted. (Title and place are the letters above; nothing is said twice.)
 // info: { time (s), N, best: {N: s}, record, date }
 export function infoCard(info) {
-	const c = document.createElement('canvas'); c.width = 1024; c.height = 448;
+	const c = document.createElement('canvas'); c.width = 1024; c.height = 400;
 	const g = c.getContext('2d'), gold = '#ffcf5a', ink = '#f4efe6', mute = '#c9c2b6';
-	g.fillStyle = 'rgba(14,14,16,0.84)'; g.beginPath(); g.roundRect(0, 0, 1024, 448, 40); g.fill();
+	g.fillStyle = 'rgba(14,14,16,0.84)'; g.beginPath(); g.roundRect(0, 0, 1024, 400, 40); g.fill();
 	if (info.record) { g.strokeStyle = gold; g.lineWidth = 6; g.stroke(); }
 	g.textAlign = 'center';
-	g.fillStyle = info.record ? gold : mute; g.font = '600 40px system-ui, sans-serif';
-	g.fillText(info.record ? '★  Neue Bestzeit  ★' : `${info.N * info.N} Teile`, 512, 70);
-	g.fillStyle = ink; g.font = '700 128px system-ui, sans-serif'; g.fillText(timeText(info.time), 512, 205);
-	g.fillStyle = mute; g.font = '400 36px system-ui, sans-serif'; g.fillText(`${info.N * info.N} Teile · ${info.date}`, 512, 262);
-	g.fillStyle = mute; g.font = '600 30px system-ui, sans-serif'; g.fillText('SCHNELLSTE ZEITEN', 512, 332);
+	g.fillStyle = info.record ? gold : ink; g.font = '700 132px system-ui, sans-serif'; g.fillText(timeText(info.time), 512, 150);
+	g.fillStyle = mute; g.font = '400 36px system-ui, sans-serif'; g.fillText(info.date, 512, 208);
+	g.font = '600 28px system-ui, sans-serif'; g.fillText(t('fastest').toUpperCase(), 512, 270);
 	bestRows(info.best, info.N).forEach((r, i) => {
 		const x = 192 + i * 320;
-		g.fillStyle = r.mine ? gold : mute; g.font = '400 30px system-ui, sans-serif'; g.fillText(`${r.pieces} Teile`, x, 378);
-		g.font = (r.mine ? '700 ' : '500 ') + '40px system-ui, sans-serif'; g.fillStyle = r.mine ? gold : ink; g.fillText(r.text, x, 424);
+		g.fillStyle = r.mine ? gold : mute; g.font = '400 30px system-ui, sans-serif'; g.fillText(`${r.pieces} ${t('pieces')}`, x, 316);
+		g.font = (r.mine ? '700 ' : '500 ') + '44px system-ui, sans-serif'; g.fillStyle = r.mine ? gold : ink; g.fillText(r.text, x, 372);
 	});
-	const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4;
-	return new THREE.Mesh(new THREE.PlaneGeometry(0.5, 0.2188), new THREE.MeshBasicMaterial({ map: t, transparent: true, toneMapped: false }));
+	const tx = new THREE.CanvasTexture(c); tx.colorSpace = THREE.SRGBColorSpace; tx.anisotropy = 4;
+	return new THREE.Mesh(new THREE.PlaneGeometry(0.5, 0.195), new THREE.MeshBasicMaterial({ map: tx, transparent: true, toneMapped: false }));
 }
 
 const SEAL = 1.0, RISE = 1.5, DIST = 1.0, SHOW_W = 0.7;
@@ -130,7 +130,7 @@ export function createFinale({ board, root, photoTex, from, getCamera, texts = n
 	txt.rotation.x = -Math.PI / 2; txt.position.y = top - c.y; txt.visible = false; show.add(txt);
 	if (texts && fontReady()) {
 		const rIn = 0.74 * size;
-		const em1 = 0.13 * size, two = textWidth(texts.title, em1) / rIn > MAX_SPAN * 0.85 && texts.title.includes(' ');
+		const em1 = 0.13 * size, two = texts.title.length > 42 && texts.title.includes(' ');
 		const lines = two ? splitLines(texts.title) : [texts.title], em = two ? 0.105 * size : em1;
 		let r = rIn;
 		const byLine = [];
@@ -139,14 +139,14 @@ export function createFinale({ board, root, photoTex, from, getCamera, texts = n
 			r += 0.73 * a.em + 0.04 * size;
 		}
 		seq.push(...byLine.flat());                                  // reading order: first line first
-		if (record) { const a = lineText('NEUE BESTZEIT!', 0.07 * size, size); a.group.position.y = -size / 2 - 0.1 * size; txt.add(a.group); seq.push(...a.letters); }
+		if (record) { const a = lineText(t('newRecord'), 0.07 * size, size); a.group.position.y = -size / 2 - 0.1 * size; txt.add(a.group); seq.push(...a.letters); }
 		if (texts.place) { const a = lineText(texts.place, 0.06 * size, size * 0.9); a.group.position.y = size / 2 + 0.012 + 0.025 * size; a.group.visible = false; txt.add(a.group); plain.push(a.group); }
 	}
-	const letters = seq;
+	const letters = seq, topExtent = txt.children.length ? Math.max(...seq.filter(L => L.base.y > 0).map(L => Math.hypot(L.base.x, L.base.y))) / size + 0.1 : 0;
 	show.position.copy(c); show.quaternion.copy(g.quat); show.userData.start = { pos: c.clone(), quat: g.quat.clone() };
 	root.add(show);
 
-	const F = { t: 0, phase: 'seal', done: false, onDone: null, show, target: null, letters, record };
+	const F = { t: 0, phase: 'seal', done: false, onDone: null, show, target: null, letters, record, topExtent };
 	const frames = show.children.filter(m => m !== pic && m !== txt);
 	let lt = 0;                                                  // the letters' clock, from the end of the seal
 	const sparks = record ? makeSparks(root) : null;

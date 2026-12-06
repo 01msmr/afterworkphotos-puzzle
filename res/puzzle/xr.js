@@ -6,6 +6,7 @@ import { createCalibrator } from 'puzzle/table';
 import { Box } from 'puzzle/box';
 import { createMenu } from 'puzzle/menu';
 import { sound } from 'puzzle/sound';
+import { t } from 'puzzle/i18n';
 
 function textPlane(text, w = 0.5) {
 	const c = document.createElement('canvas'); c.width = 1024; c.height = 256;
@@ -39,7 +40,7 @@ export async function startXR({ app, fitCamera, input, onEnd }) {
 	const hs = createHands({ hands, getBoard: () => app.board, getBox: () => app.box, root, scene, sound, showJoints: !ar });
 	let calibrated = false;
 	root.visible = false;
-	const prompt = textPlane('Lege eine Hand flach\nauf die Tischmitte', 0.5);
+	const prompt = textPlane(t('calibrate'), 0.5);
 	scene.add(prompt);
 	const ring = new THREE.Mesh(new THREE.RingGeometry(0.075, 0.085, 48, 1, 0, 0.001), new THREE.MeshBasicMaterial({ color: 0xffd27a, side: THREE.DoubleSide, toneMapped: false, depthTest: false }));
 	ring.rotation.x = -Math.PI / 2; ring.visible = false; ring.renderOrder = 9; scene.add(ring);
@@ -73,10 +74,10 @@ export async function startXR({ app, fitCamera, input, onEnd }) {
 		items: () => {
 			const b = app.board;
 			return [
-				{ label: `Hinweis · ${b.hints}`, disabled: b.hints <= 0 || b.won || !!(app.box && app.box.full), run: () => { if (b.hint()) sound.hint(); } },
-				{ label: 'Neu mischen', run: () => app.startGame(b.N) },
-				{ label: `Größe · ${b.N * b.N}`, run: () => app.startGame(sizes[(sizes.indexOf(b.N) + 1) % sizes.length]) },
-				{ label: 'Beenden', run: () => session.end() },
+				{ label: `${t('hint')} · ${b.hints}`, disabled: b.hints <= 0 || b.won || !!(app.box && app.box.full), run: () => { if (b.hint()) sound.hint(); } },
+				{ label: t('shuffle'), run: () => app.startGame(b.N) },
+				{ label: `${t('size')} · ${b.N * b.N}`, run: () => app.startGame(sizes[(sizes.indexOf(b.N) + 1) % sizes.length]) },
+				{ label: t('quit'), run: () => session.end() },
 			];
 		},
 	});
