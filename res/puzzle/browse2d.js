@@ -7,7 +7,7 @@ import { loadMap, mapView, drawPlaceMap, pinAt } from 'puzzle/placemap';
 export function createBrowse2D({ catalog, onPick, current }) {
 	const el = document.getElementById('browse'), imgs = new Map();
 	el.innerHTML = `
-		<div class="bbar glass"><h2 id="b-title"></h2><span id="b-count"></span><button class="ghost" id="b-reset"></button><button class="ghost" id="b-close"></button></div>
+		<div class="bbar glass"><h2 id="b-title"></h2><button class="ghost" id="b-reset"></button><button class="ghost" id="b-close"></button></div>
 		<div class="bfilter glass">
 			<div class="byears"><span id="b-years"></span><b id="b-from"></b>
 				<div id="b-track"><div id="b-hist"></div><div id="b-sel"></div><i class="grip" id="b-h1" tabindex="0"></i><i class="grip" id="b-h2" tabindex="0"></i><div id="b-ticks"></div></div>
@@ -81,7 +81,6 @@ export function createBrowse2D({ catalog, onPick, current }) {
 		}
 		grid.replaceChildren(...nodes);
 		if (!list.length) grid.textContent = t('noMatch');
-		$('b-count').textContent = `${list.length} ${t('nPhotos')}`;
 	}
 	function text() { $('b-title').textContent = t('browseTitle'); $('b-years').textContent = t('yearsLbl'); $('b-reset').textContent = t('resetFilter'); $('b-close').textContent = t('closeBtn'); }
 	function sync() {
