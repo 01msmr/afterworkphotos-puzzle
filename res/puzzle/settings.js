@@ -16,12 +16,16 @@ export function createSettings({ getSize, setSize, start, hint, getHints = () =>
 		{ key: 'size', label: 'pieceCount', options: sizes.map(n => ({ v: n, text: String(n * n) })), get: getSize, set: setSize },
 		{ key: 'start', label: 'startBtn', kind: 'button', options: [{ v: 'go', text: () => t('startBtn') }], get: () => null, set: () => start && start() },
 		{ key: 'hint', label: 'hint', kind: 'button', style: 'pill', options: [{ v: 'hint', text: () => `${t('hint')} · ${getHints()}` }], get: () => null, set: () => hint && hint(), disabled: () => !canHint() },
-		{ key: 'quit', label: 'quit', kind: 'button', style: 'pill', options: [{ v: 'quit', text: () => t('quit') }], get: () => null, set: () => quit && quit() },
-		{ key: 'lang', label: 'language', options: [{ v: 'de', text: 'DE' }, { v: 'en', text: 'EN' }], get: getLang, set: setLang },
-		{ key: 'sound', label: 'sound', options: [{ v: true, text: () => t('on') }, { v: false, text: () => t('off') }], get: () => !sound.muted, set: v => sound.setMuted(!v) },
+		{ key: 'quit', label: 'quit', kind: 'button', style: 'stop', options: [{ v: 'quit', text: '' }], get: () => null, set: () => quit && quit() },
+		{ key: 'lang', label: 'language', kind: 'toggle', options: [{ v: 'de', text: 'DE' }, { v: 'en', text: 'EN' }], get: getLang, set: setLang },
+		{ key: 'sound', label: 'sound', kind: 'toggle', icon: 'speaker', options: [{ v: true, text: () => t('on') }, { v: false, text: () => t('off') }], get: () => !sound.muted, set: v => sound.setMuted(!v) },
 	];
 }
 export const isButton = s => s.kind === 'button';
+// a dual option is one button that flips: the speaker (sound on / off), the language code
+export const isToggle = s => s.kind === 'toggle';
+// what a tap on this slot sets: the slot's own value, for a toggle the other one
+export const pressValue = slot => (isToggle(slot.setting) ? slot.setting.options.find(o => o.v !== slot.setting.get()).v : slot.v);
 export const optionText = o => (typeof o.text === 'function' ? o.text() : o.text);
 
 const INK = '#f1ebe0', MUTE = '#cbc4b6', GOLD = '#ffcf5a';
@@ -32,7 +36,7 @@ const INK = '#f1ebe0', MUTE = '#cbc4b6', GOLD = '#ffcf5a';
 // printing after layout (the puzzle-piece icon).
 export class ChoicePanel {
 	constructor({ settings, width, height, em, inactive = 0.46, captions = false, capEm = em * 0.5, align = 'left', decor = null, gapAfter = {} }) {
-		this.gapAfter = gapAfter;
+		this.gapAfter = gapAfter; this.f0 = settings.length === 1 && settings[0].style === 'stop' ? 1 : 0;   // (a lone round button fills its panel)
 		this.settings = settings; this.W = width; this.H = height; this.em0 = em; this.inactive = inactive; this.captions = captions;
 		this.capEm0 = capEm; this.align = align; this.decor = decor;
 		this.group = new THREE.Group();
@@ -50,14 +54,20 @@ export class ChoicePanel {
 		const slots = [], caps = [], edge = {}; let x = 0;
 		this.settings.forEach((s, gi) => {
 			if (gi) x += 1.1 * em0;
-			if (this.captions && !isButton(s)) { const label = t(s.label).toUpperCase(), w = tw(label, capEm0); caps.push({ label, x, w }); x += w + 0.8 * capEm0; }
+			if (this.captions && !isButton(s) && !isToggle(s)) { const label = t(s.label).toUpperCase(), w = tw(label, capEm0); caps.push({ label, x, w }); x += w + 0.8 * capEm0; }
+			if (isToggle(s)) {                                   // one slot, showing the current state
+				const cur = s.options.find(o => o.v === s.get()) || s.options[0], str = optionText(cur), w = (s.icon ? 2.3 : tw(str, em0 * 0.78) / em0 + 1.5) * em0;
+				slots.push({ setting: s, v: null, o: cur, x0: x, w, str }); x += w;
+				return;
+			}
+			if (s.style === 'stop') { const w = this.f0 ? this.W : 1.8 * em0; slots.push({ setting: s, v: s.options[0].v, o: s.options[0], x0: x, w, str: '' }); x += w; return; }
 			for (const o of s.options) {
 				const str = optionText(o), w = Math.max(tw(str, em0), tw(str, em0 * inactive)) + (isButton(s) ? 0.9 : 0.45) * em0;
 				slots.push({ setting: s, v: o.v, o, x0: x, w, str }); x += w;
 			}
 			if (this.gapAfter[s.key]) { edge[s.key] = x + this.gapAfter[s.key] * em0 / 2; x += this.gapAfter[s.key] * em0; }
 		});
-		const f = Math.min(1, this.W * 0.98 / x), start = this.align === 'left' ? -this.W / 2 : this.align === 'right' ? this.W / 2 - x * f : -x * f / 2;
+		const f = this.f0 ? 1 : Math.min(1, this.W * 0.98 / x), start = this.align === 'left' ? -this.W / 2 : this.align === 'right' ? this.W / 2 - x * f : -x * f / 2;
 		for (const sl of slots) { sl.cx = start + (sl.x0 + sl.w / 2) * f; sl.w *= f; }
 		for (const c of caps) { c.cx = start + c.x * f; c.w *= f; }
 		this.edges = {}; for (const key of Object.keys(edge)) this.edges[key] = start + edge[key] * f;
@@ -73,6 +83,20 @@ export class ChoicePanel {
 		g.textAlign = 'center';
 		for (const s of this.slots) {
 			const x = (s.cx + W / 2) * k, active = this.isActive(s), hov = this.hover === s;
+			if (isToggle(s.setting)) {                 // a dual option: one button, it shows its state
+				const w = s.w * k * 0.96, h = this.em * 1.35 * k, sound = s.setting.icon === 'speaker', on = sound ? s.setting.get() : true;
+				g.strokeStyle = hov ? GOLD : INK; g.fillStyle = hov ? 'rgba(255,207,90,.28)' : 'rgba(255,255,255,.1)'; g.lineWidth = Math.max(2, this.em * k * 0.07);
+				g.beginPath(); g.roundRect(x - w / 2, ym - h / 2, w, h, h / 2); g.fill(); g.stroke();
+				if (sound) drawSpeaker(g, x, ym, h * 0.46, on ? GOLD : INK, on); else { g.fillStyle = GOLD; g.font = `700 ${Math.round(this.em * 0.85 * k)}px system-ui, sans-serif`; g.fillText(s.str, x, ym); }
+				continue;
+			}
+			if (isButton(s.setting) && s.setting.style === 'stop') {   // quit: a small dark circle with a stop square
+				const r = Math.min(cv.width, cv.height) / 2 * 0.96;
+				g.fillStyle = hov ? 'rgba(70,70,78,.75)' : 'rgba(28,28,34,.75)'; g.strokeStyle = INK; g.lineWidth = Math.max(2, r * 0.07);
+				g.beginPath(); g.arc(x, ym, r, 0, Math.PI * 2); g.fill(); g.stroke();
+				g.fillStyle = '#fff'; g.fillRect(x - r * 0.3, ym - r * 0.3, r * 0.6, r * 0.6);
+				continue;
+			}
 			if (isButton(s.setting) && s.setting.style === 'pill') {   // a small printed button: a light-rimmed pill with text
 				const off = s.setting.disabled && s.setting.disabled(), w = s.w * k * 0.96, h = this.em * 1.35 * k;
 				g.globalAlpha = off ? 0.4 : 1; g.strokeStyle = hov && !off ? GOLD : INK; g.fillStyle = hov && !off ? 'rgba(255,207,90,.28)' : 'rgba(255,255,255,.1)'; g.lineWidth = Math.max(2, this.em * k * 0.07);
@@ -80,8 +104,8 @@ export class ChoicePanel {
 				g.fillStyle = hov && !off ? GOLD : INK; g.font = `600 ${Math.round(this.em * 0.78 * k)}px system-ui, sans-serif`; g.fillText(s.str, x, ym); g.globalAlpha = 1;
 				continue;
 			}
-			if (isButton(s.setting)) {                 // the button: white text in a red circle, 90 % opaque, flat (brighter while pressed or hovered)
-				g.fillStyle = this.pressT > 0 || hov ? 'rgba(240,58,70,.9)' : 'rgba(207,36,48,.9)'; g.beginPath(); g.arc(x, ym, Math.min(cv.width, cv.height) / 2 * 0.98, 0, Math.PI * 2); g.fill();
+			if (isButton(s.setting)) {                 // the button: white text in a red circle, 75 % opaque, flat (brighter while pressed or hovered)
+				g.fillStyle = this.pressT > 0 || hov ? 'rgba(240,58,70,.75)' : 'rgba(207,36,48,.75)'; g.beginPath(); g.arc(x, ym, Math.min(cv.width, cv.height) / 2 * 0.98, 0, Math.PI * 2); g.fill();
 				g.fillStyle = '#fff'; g.font = `800 ${Math.round(this.em * 1.05 * k)}px system-ui, sans-serif`; g.fillText(s.str, x, ym);
 				continue;
 			}
@@ -109,7 +133,7 @@ export class ChoicePanel {
 		if (fontReady()) { const e = this._entry(slot, !animate); e.v = v; this.shown[key] = e; }
 		this.draw();
 	}
-	sync(animate = true) { for (const s of this.settings) this.setActive(s.key, s.get(), animate); this.draw(); }
+	sync(animate = true) { for (const s of this.settings) if (!isToggle(s)) this.setActive(s.key, s.get(), animate); this.draw(); }
 	// the language (or a label) changed: everything printed again, the letters set again
 	refresh() {
 		this.layout();
@@ -125,7 +149,7 @@ export class ChoicePanel {
 		return this.slots.find(s => Math.abs(p.x - s.cx) <= s.w / 2) || null;
 	}
 	update(dt) {
-		const sig = this.slots.map(s => isButton(s.setting) && s.setting.style === 'pill' ? optionText(s.o) + (s.setting.disabled && s.setting.disabled() ? 'x' : '') : '').join('|');
+		const sig = this.slots.map(s => isToggle(s.setting) ? String(s.setting.get()) + getLang() : isButton(s.setting) && s.setting.style === 'pill' ? optionText(s.o) + (s.setting.disabled && s.setting.disabled() ? 'x' : '') : '').join('|');
 		if (sig !== this._sig) { if (this._sig !== undefined) this.layout(), this.draw(); this._sig = sig; }
 		if (this.pressT > 0) { this.pressT = Math.max(0, this.pressT - dt); if (!this.pressT) this.draw(); }
 	}
@@ -157,10 +181,10 @@ export function createPoker({ hands, getPanels, onChoose }) {
 					if (!slot) continue;
 					hov.set(p, slot);
 					if (gap > PRESS_ARM) armed[i] = true;
-					else if (armed[i] && gap < PRESS_NEAR && cool <= 0 && !p.isActive(slot) && !(slot.setting.disabled && slot.setting.disabled())) {
+					else if (armed[i] && gap < PRESS_NEAR && cool <= 0 && (isToggle(slot.setting) || !p.isActive(slot)) && !(slot.setting.disabled && slot.setting.disabled())) {
 						armed[i] = false; cool = COOLDOWN;
 						sound.snap();
-						slot.setting.set(slot.v);
+						slot.setting.set(pressValue(slot));
 						if (isButton(slot.setting)) p.pulse(slot);
 						onChoose && onChoose(slot);
 					}
@@ -184,4 +208,14 @@ export function drawPiece(g, cx, cy, size, color) {
 	g.beginPath(); g.moveTo(x0, y0);
 	edge(x0, y0, x1, y0, 0, -1, 1); edge(x1, y0, x1, y1, 1, 0, 1); edge(x1, y1, x0, y1, 0, 1, -1); edge(x0, y1, x0, y0, -1, 0, -1);
 	g.closePath(); g.fill(); g.restore();
+}
+
+// the speaker of a sound button: a body and cone, waves when on, a slash when off
+function drawSpeaker(g, cx, cy, r, color, on) {
+	g.save(); g.fillStyle = g.strokeStyle = color; g.lineWidth = r * 0.22; g.lineCap = 'round';
+	const x = cx - r * 0.7;
+	g.beginPath(); g.moveTo(x, cy - r * 0.35); g.lineTo(x + r * 0.45, cy - r * 0.35); g.lineTo(x + r * 1.05, cy - r * 0.9); g.lineTo(x + r * 1.05, cy + r * 0.9); g.lineTo(x + r * 0.45, cy + r * 0.35); g.lineTo(x, cy + r * 0.35); g.closePath(); g.fill();
+	if (on) { for (const k of [0.55, 1]) { g.beginPath(); g.arc(x + r * 1.05, cy, r * k, -0.8, 0.8); g.stroke(); } }
+	else { g.globalAlpha = 0.9; g.beginPath(); g.moveTo(cx - r * 0.9, cy + r * 1.0); g.lineTo(cx + r * 1.1, cy - r * 1.0); g.stroke(); }
+	g.restore();
 }

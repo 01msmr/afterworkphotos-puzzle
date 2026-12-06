@@ -803,7 +803,7 @@ await row('settings: options on the lid — the chosen option in gold 3D letters
 	st.n = 16; p.setActive('size', 16, true);
 	assert(p.leaving.length === 0 && cur().letters.length === 3 && cur().v === 16 && cur().letters.every(L => Math.abs(L.mesh.scale.x - L.em) < 1e-9), 'changed at once, no animation');
 	const s0 = p.slots[0]; assert(p.slotAt(new THREE.Vector3(s0.cx, 0.01, 0)) === s0 && p.slotAt(new THREE.Vector3(0, 0.5, 0)) === null, 'slot hit test');
-	const all = new ChoicePanel({ settings: S, width: 0.168, height: 0.02, em: 0.0072, captions: true, align: 'center' }); assert(all.slots.length === 10 && all.slots.every(s => s.cx - s.w / 2 >= -0.084 - 1e-9 && s.cx + s.w / 2 <= 0.084 + 1e-9), 'ten slots, all inside the panel'); all.sync(false); assert(Object.keys(all.shown).length === 3, 'size, language, sound have a chosen one; the button has none');
+	const all = new ChoicePanel({ settings: S, width: 0.168, height: 0.02, em: 0.0072, captions: true, align: 'center' }); assert(all.slots.length === 8 && all.slots.every(s => s.cx - s.w / 2 >= -0.084 - 1e-9 && s.cx + s.w / 2 <= 0.084 + 1e-9), 'eight slots (the dual options are one button each), all inside the panel'); all.sync(false); assert(Object.keys(all.shown).length === 1, 'only the piece count has a chosen one in 3D; buttons and toggles none');
 	p.dispose(); all.dispose();
 });
 const mkBoxS = () => { const r = mkBox(); const { S, st } = mkSettings(); r.box.addSettings(S); return { ...r, S, st }; };
@@ -811,11 +811,11 @@ await row('settings: every setting on the lid\'s top: header (count), caption (l
 	const { box } = mkBoxS(); const { header, caption, start } = box.ui;
 	box.lidObj.updateWorldMatrix(true, true);
 	const out = p => new THREE.Vector3(0, 0, 1).transformDirection(p.group.matrixWorld), up = p => new THREE.Vector3(0, 1, 0).transformDirection(p.group.matrixWorld), at = p => p.group.getWorldPosition(new THREE.Vector3());
-	assert(box.panels.length === 3, 'all settings on the lid\'s picture side, none on the walls');
+	assert(box.panels.length === 4, 'all settings on the lid\'s picture side, none on the walls');
 	for (const p of [header, caption, start]) { assert(out(p).y > 0.99, 'on the lid\'s top, facing up'); assert(up(p).z < -0.99, 'its up points away from the player: readable from the front'); }
 	assert(at(header).z < box.body.pos.z - 0.05 && at(caption).z > box.body.pos.z + 0.05, 'header at the far edge, caption at the player\'s');
-	assert([header, caption].every(p => Object.keys(p.shown).length) && !Object.keys(start.shown).length, 'letters set (the disc is printed flat)');
-	assert(header.slots.length === 3 && start.slots.length === 1 && start.slots[0].setting.key === 'start' && caption.slots.length === 6 && caption.caps.length === 2, 'what is where');
+	assert(Object.keys(header.shown).length === 1 && ![caption, start].some(p => Object.keys(p.shown).length), 'gold letters only for the piece count; the buttons are printed flat');
+	assert(header.slots.length === 3 && start.slots.length === 1 && start.slots[0].setting.key === 'start' && caption.slots.length === 3 && caption.slots.filter(s => s.setting.kind === 'toggle').length === 2 && box.ui.quit.slots.length === 1, 'what is where');
 	near(at(start).x, box.body.pos.x, 1e-6); near(at(start).z, box.body.pos.z, 1e-6, 'START in the middle of the lid'); assert(at(start).y > box.body.pos.y + BOX.h + BOX.wall, 'flat on the lid');
 	const sizeEdge = header.edges.size; assert(sizeEdge > header.slots[2].cx, 'room for the piece icon after the numbers');
 	for (const p of box.panels) for (const s of p.slots) assert(s.cx - s.w / 2 >= -p.W / 2 - 1e-9 && s.cx + s.w / 2 <= p.W / 2 + 1e-9, 'inside its panel');
@@ -839,7 +839,7 @@ await row('settings: a fingertip touching a slot chooses it (after being away), 
 	tipTo(go, 0.005 + 0.02, startP); poker.update(0.5); tipTo(go, 0.005 - 0.001, startP); poker.update(0.5);
 	assert(st.started === 1 && startP.pressT > 0, 'START starts the game, the disc lights up');
 	// the lid's caption band: language
-	const lid = box.ui.caption, en = lid.slots.find(s => s.setting.key === 'lang' && s.v === 'en');
+	const lid = box.ui.caption, en = lid.slots.find(s => s.setting.key === 'lang'); i18n.setLang('de');
 	B.set({ at: new THREE.Vector3(0.6, 1.3, 0.6), gap: 0.05 });
 	tipTo(en, 0.005 + 0.02, lid); poker.update(0.5); tipTo(en, 0.005 - 0.001, lid); poker.update(0.5);
 	assert(i18n.getLang() === 'en', 'language chosen on the lid'); i18n.setLang('de');
@@ -854,7 +854,14 @@ await row('settings: the hint and end buttons on the lid are pressed by a finger
 	cap.update(0.016); press('hint'); assert(st.hinted === 1, 'hint pressed');
 	st.can = false; st.hints = 0; cap.update(0.016); press('hint'); assert(st.hinted === 1, 'disabled: nothing');
 	assert(slot('hint').str.endsWith('0'), 'count shown: ' + slot('hint').str);
-	press('quit'); assert(st.quit === 1, 'end pressed');
+	{ const q = box.ui.quit, s0 = q.slots[0], w = q.group.localToWorld(new THREE.Vector3(s0.cx, 0, 0.025)), d0 = w.sub(B.joints['index-finger-tip'].position); B.set({ at: new THREE.Vector3(0.6, 1.3, 0.6), gap: 0.05 });
+		for (const k in B.joints) B.joints[k].position.add(q.group.localToWorld(new THREE.Vector3(s0.cx, 0, 0.025)).sub(B.joints['index-finger-tip'].position)); poker.update(0.5);
+		for (const k in B.joints) B.joints[k].position.add(q.group.localToWorld(new THREE.Vector3(s0.cx, 0, 0.004)).sub(B.joints['index-finger-tip'].position)); poker.update(0.5); }
+	assert(st.quit === 1, 'the round stop button ends it');
+	// the sound button flips on a touch
+	const snd = box.ui.caption.slots.find(s => s.setting.key === 'sound'), was = realSound.muted;
+	B.set({ at: new THREE.Vector3(0.6, 1.3, 0.6), gap: 0.05 }); tipTo(snd, 0.025); poker.update(0.5); tipTo(snd, 0.004); poker.update(0.5);
+	assert(realSound.muted !== was, 'sound flipped'); realSound.setMuted(was);
 });
 await row('settings: a new game on the same box — pieces in again, lid on, the new piece count animates in', () => {
 	const { b, box, S, st } = mkBoxS();
