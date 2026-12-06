@@ -811,7 +811,7 @@ await row('settings: every setting on the lid\'s top: count under the picture, h
 	const { box } = mkBoxS(); const { count, side, start } = box.ui;
 	box.lidObj.updateWorldMatrix(true, true);
 	const out = p => new THREE.Vector3(0, 0, 1).transformDirection(p.group.matrixWorld), up = p => new THREE.Vector3(0, 1, 0).transformDirection(p.group.matrixWorld), at = p => p.group.getWorldPosition(new THREE.Vector3());
-	assert(box.panels.length === 5, 'all settings on the lid\'s picture side, none on the walls');
+	assert(box.panels.length === 6, 'all settings on the lid\'s picture side, none on the walls');
 	for (const p of [count, side, start]) { assert(out(p).y > 0.99, 'on the lid\'s top, facing up'); assert(up(p).z < -0.99, 'its up points away from the player: readable from the front'); }
 	assert(at(count).x < box.body.pos.x - 0.04 && at(side).x > box.body.pos.x + 0.04, 'the count at the left edge of the picture, the round buttons at the right');
 	assert(Object.keys(count.shown).length === 1 && ![side, start].some(p => Object.keys(p.shown).length), 'gold letters only for the piece count; the buttons are printed flat');
@@ -866,7 +866,7 @@ await row('settings: the hint and end buttons on the lid are pressed by a finger
 const { createCatalog } = await import('puzzle/catalog');
 const { createWall, L: WL } = await import('puzzle/wall');
 await row('wall: boxes in a grid that scrolls sideways by dragging, with a rubber band; a tap chooses; a running game asks once more; the year grips, the place button and close work', () => {
-	const ph = Array.from({ length: 41 }, (_, i) => ({ id: 'p' + i, taken: `${2010 + (i % 12)}-05-01`, place: i % 3 ? 'X' : 'Y', n: i }));
+	const ph = Array.from({ length: 41 }, (_, i) => ({ id: 'p' + i, taken: `${2010 + (i % 12)}-05-01`, place: i % 3 ? 'X' : 'Y', n: i, desc: ['shadow on wall', 'shadow on road', 'red road', 'blue sky'][i % 4] }));
 	const cat = createCatalog(ph, { X: [48, 9], Y: [49, 10] });
 	const picked = []; let run = false, nowId = null;
 	const scene = new THREE.Scene(), wall = createWall({ scene, catalog: cat, onPick: p => picked.push(p.id), current: () => nowId && cat.byId(nowId), busy: () => run });
@@ -907,10 +907,20 @@ await row('wall: boxes in a grid that scrolls sideways by dragging, with a rubbe
 	touch(gx - 0.002, gy); tipTo(left + 0.05, gy, -0.001); wall.update(0.016, [H]); lift(left + 0.05, gy);
 	assert(cat.state.to < cat.hi && cat.state.from === cat.lo, 'the near grip moved: ' + cat.state.from + '–' + cat.state.to);
 	assert(wall.items.length < 41 && wall.scroll === 0, 'the list follows the years');
-	// places: the "all places" button
+	// places and themes: a dropdown each under the years, a list over the grid
 	cat.reset(); cat.togglePlace('X'); wall.update(0.016, [H]);
-	touch(WL.map.x - WL.map.w / 2 + 0.03, WL.map.y - WL.map.h / 2 + 0.015); lift(0, 0);
-	assert(cat.state.places.size === 0, 'all places');
+	const dx = WL.drops.x, rowY = f => WL.drops.y + WL.drops.h / 2 - f * WL.drops.h;
+	touch(dx, rowY(0.23)); lift(0, 0); wall.update(0.016, [H]);
+	assert(wall.popKind === 'places' && wall.popItems.length === cat.placeList().length + 2, 'the places list opens: ' + wall.popItems.length);
+	const itemAt = i => { const n = wall.popItems.length, cols = n > 30 ? 4 : n > 14 ? 3 : 2, rows = Math.ceil(n / cols), cw = WL.gridW / cols, ch = WL.gridH / Math.max(rows, 6), c = Math.floor(i / rows), r = i % rows; return [WL.grid.x0 + (c + 0.5) * cw, WL.grid.top - (r + 0.5) * ch]; };
+	touch(...itemAt(0)); lift(0, 0); assert(cat.state.places.size === 0, 'all places');
+	touch(...itemAt(1)); lift(0, 0); assert(cat.state.places.size === 1, 'a place toggled on');
+	touch(...itemAt(wall.popItems.length - 1)); lift(0, 0); wall.update(0.016, [H]); assert(wall.popKind === null, 'done closes the list');
+	cat.reset(); touch(dx, rowY(0.77)); lift(0, 0); wall.update(0.016, [H]);
+	assert(wall.popKind === 'themes' && wall.popItems.length === cat.themes.length + 2, 'the themes list opens: ' + wall.popItems.length);
+	const before = wall.items.length; touch(...itemAt(1)); lift(0, 0); wall.update(0.016, [H]);
+	assert(cat.state.themes.size === 1 && wall.items.length < before && wall.items.length > 0, 'a theme filters the puzzles: ' + before + ' → ' + wall.items.length);
+	touch(...itemAt(wall.popItems.length - 1)); lift(0, 0); cat.reset(); wall.update(0.016, [H]);
 	// close
 	touch(WL.close.x, WL.head.y); lift(0, 0); assert(!wall.isOpen, 'close');
 	wall.dispose(); void first;

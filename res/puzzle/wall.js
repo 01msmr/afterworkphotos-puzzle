@@ -4,7 +4,7 @@
 // that scrolls sideways by dragging — with swing and a rubber band — and chooses by a tap. Only the boxes in view exist
 // as meshes (a pool keyed by item), their pictures are made when they come near and kept for a while.
 import * as THREE from 'three';
-import { t, onLang } from 'puzzle/i18n';
+import { t, onLang, themeLabel } from 'puzzle/i18n';
 import { boxCard } from 'puzzle/boxcard';
 import { loadMap, mapView, drawPlaceMap, pinAt } from 'puzzle/placemap';
 import { isValid, joint, pinchDistance } from 'puzzle/hands';
@@ -15,6 +15,7 @@ export const L = {
 	head: { y: 0.265, h: 0.07 },
 	map: { x: -0.31, y: 0.12, w: 0.26, h: 0.2 },
 	years: { x: -0.31, y: -0.06, w: 0.26, h: 0.12 },
+	drops: { x: -0.31, y: -0.205, w: 0.26, h: 0.15 },
 	grid: { x0: -0.15, x1: 0.44, top: 0.22, bot: -0.29 },
 	reset: { x: 0.235, w: 0.15 }, close: { x: 0.385, w: 0.1 },
 };
@@ -34,7 +35,7 @@ export function createWall({ scene, renderer, catalog, onPick, current = () => n
 	if (renderer) renderer.localClippingEnabled = true;
 	const group = new THREE.Group(); group.visible = false; scene.add(group);
 	let isOpen = false, scroll = 0, vel = 0, hoverIdx = -1, pending = null, pendingT = 0, items = catalog.list();
-	const dirty = { head: true, filter: true };
+	const dirty = { head: true, filter: true, pop: false };
 	const own = [];                                           // everything to dispose
 
 	const back = new THREE.Mesh(rounded(L.W, L.H, 0.03), new THREE.MeshBasicMaterial({ color: 0x0b1118, transparent: true, opacity: 0.88, depthWrite: false, toneMapped: false }));
@@ -45,9 +46,10 @@ export function createWall({ scene, renderer, catalog, onPick, current = () => n
 		const tex = new THREE.CanvasTexture(cv); tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = 4;
 		const mesh = new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshBasicMaterial({ map: tex, transparent: true, depthWrite: false, toneMapped: false }));
 		mesh.position.set(cx, cy, z); mesh.renderOrder = 11; group.add(mesh); own.push(tex, mesh.geometry, mesh.material);
-		return { cv, g: cv.getContext('2d'), tex, cx, cy, w, h, k: cv.width / w };
+		return { cv, g: cv.getContext("2d"), tex, mesh, cx, cy, w, h, k: cv.width / w };
 	};
-	const head = panel(0, L.head.y, L.W - 0.04, L.head.h), map = panel(L.map.x, L.map.y, L.map.w, L.map.h), years = panel(L.years.x, L.years.y, L.years.w, L.years.h);
+	const head = panel(0, L.head.y, L.W - 0.04, L.head.h), map = panel(L.map.x, L.map.y, L.map.w, L.map.h), years = panel(L.years.x, L.years.y, L.years.w, L.years.h), drops = panel(L.drops.x, L.drops.y, L.drops.w, L.drops.h);
+	const gcx = (L.grid.x0 + L.grid.x1) / 2, gcy = (L.grid.top + L.grid.bot) / 2, pop = panel(gcx, gcy, L.gridW, L.gridH, 0.03); pop.mesh.renderOrder = 20; pop.mesh.visible = false;
 	const px = (p, x, y) => [(x - (p.cx - p.w / 2)) * p.k, ((p.cy + p.h / 2) - y) * p.k];     // wall metres → the panel's pixels
 	const inside = (p, x, y) => Math.abs(x - p.cx) <= p.w / 2 && Math.abs(y - p.cy) <= p.h / 2;
 
@@ -83,7 +85,7 @@ export function createWall({ scene, renderer, catalog, onPick, current = () => n
 	};
 
 	// ---- the printed parts
-	let placed = [], view = null, pill = null, mapOK = false;
+	let placed = [], view = null, mapOK = false, popKind = null, popItems = [];
 	const label = p => p || t('unknownPlace');
 	function drawHead() {
 		const { g, cv, k } = head, s = catalog.state, hov = items[hoverIdx];
@@ -110,12 +112,8 @@ export function createWall({ scene, renderer, catalog, onPick, current = () => n
 			view ||= mapView(coords, map.cv.width, map.cv.height);
 			placed = drawPlaceMap(map.cv, view, list.map(p => ({ ...p, on: on.has(p.place) })), { label: p => label(p.place) });
 		}
-		const g = map.g, u = map.cv.width / 520, pw = 210 * u, ph = 46 * u;
-		pill = { x: 10 * u, y: map.cv.height - ph - 10 * u, w: pw, h: ph };
-		g.fillStyle = on.size ? 'rgba(10,25,38,.8)' : 'rgba(255,207,90,.3)'; g.strokeStyle = on.size ? INK : GOLD; g.lineWidth = 3 * u;
-		g.beginPath(); g.roundRect(pill.x, pill.y, pw, ph, ph / 2); g.fill(); g.stroke();
-		g.fillStyle = INK; g.font = `600 ${Math.round(26 * u)}px system-ui, sans-serif`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(t('allPlaces'), pill.x + pw / 2, pill.y + ph / 2);
 		map.tex.needsUpdate = true;
+		drawDrops();
 		// years: a histogram with two grips
 		const y = years, yg = y.g, cw = y.cv.width, ch = y.cv.height, s = catalog.state, yc = catalog.yearCounts(), top = Math.max(1, ...Object.values(yc)), span = catalog.hi - catalog.lo + 1;
 		yg.clearRect(0, 0, cw, ch); yg.fillStyle = 'rgba(255,255,255,.06)'; yg.beginPath(); yg.roundRect(0, 0, cw, ch, 14); yg.fill();
@@ -133,23 +131,75 @@ export function createWall({ scene, renderer, catalog, onPick, current = () => n
 		}
 		years.tex.needsUpdate = true; dirty.filter = false;
 	}
+	// the two dropdowns under the years: places, themes. A tap opens a list over the grid (a column layout, a tap toggles)
+	const DROP_ROW = [0.5 - 0.27, 0.5 + 0.27];                      // the rows' centres in the panel (fractions of its height)
+	const dropLabel = kind => {
+		const st = catalog.state;
+		const names = kind === 'places' ? [...st.places].map(p => p || t('unknownPlace')) : [...st.themes].map(themeLabel);
+		const head2 = t(kind === 'places' ? 'placesLbl' : 'themesLbl');
+		return `${head2}: ${names.length ? names.slice(0, 2).join(', ') + (names.length > 2 ? ` +${names.length - 2}` : '') : t(kind === 'places' ? 'allPlaces' : 'allThemes')}  ▾`;
+	};
+	function drawDrops() {
+		const { g, cv } = drops, h = cv.height * 0.4;
+		g.clearRect(0, 0, cv.width, cv.height); g.textBaseline = 'middle'; g.textAlign = 'center';
+		['places', 'themes'].forEach((kind, i) => {
+			const y = cv.height * DROP_ROW[i], on = kind === 'places' ? catalog.state.places.size : catalog.state.themes.size, open = popKind === kind;
+			g.strokeStyle = open || on ? GOLD : INK; g.fillStyle = open ? 'rgba(255,207,90,.28)' : 'rgba(255,255,255,.1)'; g.lineWidth = 3;
+			g.beginPath(); g.roundRect(4, y - h / 2, cv.width - 8, h, h / 2); g.fill(); g.stroke();
+			g.fillStyle = INK; g.font = `600 ${Math.round(0.0215 * drops.k)}px system-ui, sans-serif`;
+			let txt = dropLabel(kind); while (txt.length > 4 && g.measureText(txt).width > cv.width - 50) txt = txt.slice(0, -4) + '…  ▾';
+			g.fillText(txt, cv.width / 2, y);
+		});
+		drops.tex.needsUpdate = true;
+	}
+	function listItems(kind) {
+		const done = { label: t('doneBtn'), done: true };
+		if (kind === 'places') {
+			const on = catalog.state.places, all = { label: t('allPlaces'), on: !on.size, act: () => catalog.clearPlaces() };
+			return [all, ...catalog.placeList().map(({ place, count }) => ({ label: place || t('unknownPlace'), count, on: on.has(place), act: () => catalog.togglePlace(place) })), done];
+		}
+		const on = catalog.state.themes, all = { label: t('allThemes'), on: !on.size, act: () => catalog.clearThemes() };
+		return [all, ...catalog.themeList().map(({ theme, count }) => ({ label: themeLabel(theme), count, on: on.has(theme), act: () => catalog.toggleTheme(theme) })), done];
+	}
+	const popGeo = n => { const cols = n > 30 ? 4 : n > 14 ? 3 : 2, rows = Math.ceil(n / cols); return { cols, rows, cw: L.gridW / cols, ch: L.gridH / Math.max(rows, 6) }; };
+	function drawPop() {
+		const { g, cv, k } = pop; popItems = popKind ? listItems(popKind) : [];
+		g.clearRect(0, 0, cv.width, cv.height); if (!popKind) return;
+		g.fillStyle = 'rgba(11,17,24,.97)'; g.beginPath(); g.roundRect(0, 0, cv.width, cv.height, 20); g.fill();
+		const { cols, rows, cw, ch } = popGeo(popItems.length); g.textBaseline = 'middle';
+		popItems.forEach((it, i) => {
+			const c = Math.floor(i / rows), r = i % rows, x = c * cw * k, y = r * ch * k, bx = x + 0.012 * k, by = y + ch * k / 2, f = Math.min(0.02, ch * 0.5) * k;
+			if (it.done) { g.fillStyle = 'rgba(255,207,90,.3)'; g.strokeStyle = GOLD; g.lineWidth = 3; g.beginPath(); g.roundRect(x + 6, y + 6, cw * k - 12, ch * k - 12, 14); g.fill(); g.stroke(); g.fillStyle = INK; g.textAlign = 'center'; g.font = `700 ${Math.round(f)}px system-ui, sans-serif`; g.fillText('✓ ' + it.label, x + cw * k / 2, by); return; }
+			const s = f * 0.8; g.strokeStyle = it.on ? GOLD : INK; g.lineWidth = 3; g.fillStyle = it.on ? GOLD : 'transparent'; g.beginPath(); g.roundRect(bx, by - s / 2, s, s, 6); it.on ? g.fill() : g.stroke();
+			g.textAlign = 'left'; g.fillStyle = it.on ? GOLD : INK; g.font = `${it.on ? 700 : 500} ${Math.round(f)}px system-ui, sans-serif`;
+			let txt = it.label; const room = cw * k - (bx - x) - s - 0.045 * k; while (txt.length > 2 && g.measureText(txt).width > room) txt = txt.slice(0, -2) + '…';
+			g.fillText(txt, bx + s + 0.01 * k, by);
+			if (it.count != null) { g.textAlign = 'right'; g.fillStyle = '#9d9788'; g.font = `500 ${Math.round(f * 0.7)}px system-ui, sans-serif`; g.fillText(String(it.count), x + cw * k - 0.01 * k, by); }
+		});
+		pop.tex.needsUpdate = true;
+	}
+	const setPop = kind => { popKind = popKind === kind ? null : kind; pop.mesh.visible = !!popKind; dirty.pop = dirty.filter = true; };
 	const yearAtX = x => { const [cx] = px(years, x, 0), span = catalog.hi - catalog.lo + 1, bw = (years.cv.width - 60) / span; return Math.min(catalog.hi, Math.max(catalog.lo, Math.floor((cx - 30) / bw) + catalog.lo)); };
 
-	const unsub = catalog.onChange(() => { items = catalog.list(); scroll = 0; vel = 0; pending = null; dirty.head = dirty.filter = true; });
-	let gone = false; onLang(() => { if (!gone) dirty.head = dirty.filter = true; });   // (no way to unsubscribe: it just stops reacting)
+	const unsub = catalog.onChange(() => { items = catalog.list(); scroll = 0; vel = 0; pending = null; dirty.head = dirty.filter = dirty.pop = true; });
+	let gone = false; onLang(() => { if (!gone) dirty.head = dirty.filter = dirty.pop = true; });   // (no way to unsubscribe: it just stops reacting)
 	loadMap().then(() => { mapOK = true; dirty.filter = true; }).catch(() => {});
 
 	// ---- touching: one state per hand
 	const inv = new THREE.Matrix4(), v = new THREE.Vector3(), st = [{}, {}];
-	const regionAt = (x, y) => (inside(head, x, y) ? 'head' : inside(map, x, y) ? 'map' : inside(years, x, y) ? 'years' : tileAt(x, y) >= 0 || (x >= L.grid.x0 && x <= L.grid.x1 && y <= L.grid.top && y >= L.grid.bot) ? 'grid' : null);
+	const regionAt = (x, y) => (inside(head, x, y) ? 'head' : inside(map, x, y) ? 'map' : inside(years, x, y) ? 'years' : inside(drops, x, y) ? 'drops' : popKind && inside(pop, x, y) ? 'pop' : tileAt(x, y) >= 0 || (x >= L.grid.x0 && x <= L.grid.x1 && y <= L.grid.top && y >= L.grid.bot) ? 'grid' : null);
 	const tap = (region, x, y) => {
 		if (region === 'head') {
 			if (Math.abs(x - L.close.x) <= L.close.w / 2) close();
 			else if (Math.abs(x - L.reset.x) <= L.reset.w / 2 && catalog.filtered) catalog.reset();
 		} else if (region === 'map') {
 			const [mx, my] = px(map, x, y);
-			if (pill && mx >= pill.x && mx <= pill.x + pill.w && my >= pill.y && my <= pill.y + pill.h) catalog.clearPlaces();
-			else { const pin = pinAt(placed, mx, my, 16 * map.cv.width / 520); if (pin) catalog.togglePlace(pin.place); }
+			const pin = pinAt(placed, mx, my, 16 * map.cv.width / 520); if (pin) catalog.togglePlace(pin.place);
+		} else if (region === 'drops') {
+			const [, my] = px(drops, x, y); setPop(my < drops.cv.height / 2 ? 'places' : 'themes');
+		} else if (region === 'pop') {
+			const { rows, cw, ch } = popGeo(popItems.length), c = Math.floor((x - (pop.cx - pop.w / 2)) / cw), r = Math.floor(((pop.cy + pop.h / 2) - y) / ch), it = popItems[c * rows + r];
+			if (!it) return; if (it.done) setPop(popKind); else it.act();
 		} else if (region === 'grid') {
 			const i = tileAt(x, y); if (i < 0) return;
 			const p = items[i];
@@ -228,13 +278,14 @@ export function createWall({ scene, renderer, catalog, onPick, current = () => n
 		if (hoverIdx !== lastHover) { lastHover = hoverIdx; dirty.head = true; }
 		if (dirty.head) drawHead();
 		if (dirty.filter) drawFilter();
+		if (dirty.pop) { drawPop(); dirty.pop = false; }
 		layout(dt);
 	}
 	let lastHover = -1;
 
 	// standing in the air 0.65 m ahead of the head, facing it, leaning back a little, its lower edge above the table
 	function open(headPos, tableY, ahead = null) {
-		items = catalog.list(); pending = null; vel = 0; dirty.head = dirty.filter = true; isOpen = true; group.visible = true;
+		items = catalog.list(); pending = null; vel = 0; popKind = null; pop.mesh.visible = false; dirty.head = dirty.filter = dirty.pop = true; isOpen = true; group.visible = true;
 		const d = ahead || new THREE.Vector3(0, 0, -1);
 		group.position.set(headPos.x + d.x * 0.65, tableY + 0.4, headPos.z + d.z * 0.65);
 		group.lookAt(headPos.x, group.position.y, headPos.z); group.rotateX(-0.17);
@@ -242,11 +293,11 @@ export function createWall({ scene, renderer, catalog, onPick, current = () => n
 		scroll = i < 0 ? 0 : Math.min(maxScroll(), Math.max(0, Math.floor(i / L.rows) * L.cell - L.cell));
 		group.updateWorldMatrix(true, false);
 	}
-	function close() { isOpen = false; group.visible = false; st.forEach(s => { s.down = false; }); }
+	function close() { isOpen = false; group.visible = false; popKind = null; pop.mesh.visible = false; st.forEach(s => { s.down = false; }); }
 	function dispose() {
 		gone = true; unsub(); scene.remove(group);
 		for (const o of own) o.dispose && o.dispose();
 		for (const e of pics.values()) e.tex && e.tex.dispose(); pics.clear();
 	}
-	return { group, open, close, update, dispose, tileAt, tilePos, get isOpen() { return isOpen; }, get scroll() { return scroll; }, set scroll(v) { scroll = v; }, get items() { return items; }, get pending() { return pending; }, get slots() { return slots; }, years, map, head, gripX, maxScroll };
+	return { group, open, close, update, dispose, tileAt, tilePos, get isOpen() { return isOpen; }, get scroll() { return scroll; }, set scroll(v) { scroll = v; }, get items() { return items; }, get pending() { return pending; }, get slots() { return slots; }, years, map, head, drops, pop, gripX, maxScroll, get popKind() { return popKind; }, get popItems() { return popItems; } };
 }

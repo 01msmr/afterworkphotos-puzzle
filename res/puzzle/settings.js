@@ -60,7 +60,7 @@ export class ChoicePanel {
 				if (isToggle(s)) { const cur = s.options.find(o => o.v === s.get()) || s.options[0]; rows.push({ setting: s, v: null, o: cur, str: optionText(cur) }); }
 				else for (const o of s.options) rows.push({ setting: s, v: o.v, o, str: optionText(o) });
 			}
-			const n = rows.length, pitch = Math.min(this.H / n, this.em0 * (this.round ? 3.4 : 2.1));
+			const n = rows.length, pitch = Math.min(this.H / n, this.em0 * (this.round ? 5.6 : 2.1));
 			this.slots = rows.map((r, i) => ({ ...r, cx: 0, cy: ((n - 1) / 2 - i) * pitch, w: this.W, h: pitch }));
 			this.caps = []; this.edges = {}; this.f = 1; this.em = em0; this.capEm = capEm0; this.xEnd = this.W / 2; this.hover = null;
 			return;
@@ -98,7 +98,7 @@ export class ChoicePanel {
 		for (const s of this.slots) {
 			const x = (s.cx + W / 2) * k, ym = ym0 - s.cy * k, active = this.isActive(s), hov = this.hover === s;
 			if (this.round && (isToggle(s.setting) || s.setting.style === 'pill')) {   // a round button: language code, speaker, hint with its count
-				const set = s.setting, r = Math.min(s.w, s.h) * k * 0.46, off = set.disabled && set.disabled(), sound = set.icon === 'speaker';
+				const set = s.setting, r = Math.min(s.w, s.h, this.em0 * 3.4) * k * 0.46, off = set.disabled && set.disabled(), sound = set.icon === 'speaker';
 				g.globalAlpha = off ? 0.4 : 1; g.strokeStyle = hov && !off ? GOLD : INK; g.fillStyle = hov && !off ? 'rgba(255,207,90,.28)' : 'rgba(255,255,255,.1)'; g.lineWidth = Math.max(2, r * 0.07);
 				g.beginPath(); g.arc(x, ym, r, 0, Math.PI * 2); g.fill(); g.stroke();
 				if (sound) drawSpeaker(g, x, ym, r * 0.5, set.get() ? GOLD : INK, set.get());

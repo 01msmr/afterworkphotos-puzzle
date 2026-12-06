@@ -14,7 +14,7 @@ import { loadFont } from 'puzzle/letters';
 import { t, applyDom, onLang } from 'puzzle/i18n';
 import { createSettings, optionText, isButton } from 'puzzle/settings';
 import { createCatalog } from 'puzzle/catalog';
-import { photoTitle } from 'puzzle/boxart';
+import { loadTitles } from 'puzzle/boxart';
 import { createBrowse2D } from 'puzzle/browse2d';
 
 const RAIN_H = 0.4;   // START in the headset: the pieces fall from 40 cm above the table
@@ -215,7 +215,7 @@ async function usePhoto(photo) {
 	if (photoTex) staleTex.push(photoTex);
 	photoTex = bitmapTexture(bm, { anisotropy: maxAniso });   // the texture takes the bitmap; the analysis has already read it
 	app.photoTex = photoTex;
-	if (app.box) app.box.setPhoto(photoTex, photoTitle(photo));
+	if (app.box) app.box.setPhoto(photoTex, photo);
 	saved = await loadGame(photo.id);
 	$('resume').hidden = !saved;
 	buildStart(suggest(a));
@@ -223,6 +223,7 @@ async function usePhoto(photo) {
 }
 // chosen on the screen or on the headset's wall; in the headset the new game is on the table at once, boxed
 async function pick(photo) {
+	app.chosen = true;
 	if (app.photo && photo.id === app.photo.id && !renderer.xr.isPresenting) return;
 	try { await usePhoto(photo); } catch (e) { console.warn('photo', e); return; }
 	if (renderer.xr.isPresenting) startGame(N, undefined, { boxed: true });
@@ -235,13 +236,13 @@ app.pick = pick;
 	try {
 		loadFont().catch(() => {});
 		photos = await loadPhotos();
-		app.photos = photos; app.catalog = createCatalog(photos, photos.places);
+		app.photos = photos; app.catalog = createCatalog(photos, photos.places); loadTitles().then(() => app.box && app.box.art.tex.userData.draw());
 		iconBitmap = await fetchBitmap('/apple-touch-icon.png').catch(() => null);
 		if (iconBitmap) iconTex = bitmapTexture(iconBitmap, { flip: false, repeat: true, anisotropy: maxAniso });
 		input = createInput2D({ canvas: renderer.domElement, camera, root, board: () => app.board, onHint: hint, onDebug: app.debug ? () => app.board.gather() : null });
 		input.enabled = false;
 		fitCamera();
-		await usePhoto(pickPhoto(photos, params.get('id')));
+		await usePhoto(pickPhoto(photos, params.get('id'))); app.chosen = params.has('id');   // without ?id the first box asks for a choice
 	} catch (e) {
 		document.body.insertAdjacentHTML('beforeend', `<div id="msg">${t('photoFail')}<br>${String(e.message)}</div>`);
 		throw e;

@@ -1,6 +1,7 @@
 // The box's print, shared by the 3D box (box.js) and the choice of photo (boxcard.js): sizes, the teal
 // quatrefoil field, the lid's top art, the lettering. In plane units of the lid's top, metres.
 import { drawPiece } from 'puzzle/settings';
+import { getLang } from 'puzzle/i18n';
 
 export const BOX = { w: 0.18, h: 0.06, wall: 0.004, clear: 0.0015 };
 BOX.lidW = BOX.w + 2 * (BOX.clear + BOX.wall);   // the lid's inner width = the box's outer width + play
@@ -18,6 +19,17 @@ export function paintField(g, W, H, step) {
 		for (const [ox, oy] of [[d, 0], [-d, 0], [0, d], [0, -d]]) { g.beginPath(); g.arc(cx + ox, cy + oy, r, 0, Math.PI * 2); g.stroke(); }
 		g.beginPath(); g.arc(cx, cy, step * 0.46, 0, Math.PI * 2); g.stroke();
 	}
+}
+// the symbolic jigsaw piece, gold: turned in space (a shear, a squash and a rotation), with a thin edge and a gentle shading
+export function drawPiece3D(g, cx, cy, size, rot = -0.4) {
+	const depth = size * 0.045, L = size * 0.74;
+	const layer = (dx, dy, fill) => {
+		g.save(); g.translate(cx + dx, cy + dy); g.transform(1, 0.1, -0.3, 0.88, 0, 0); g.rotate(rot);
+		if (typeof fill === 'function') fill = fill(g);
+		drawPiece(g, 0, 0, size, fill); g.restore();
+	};
+	for (let i = 3; i >= 1; i--) layer(depth * 0.5 * i / 3, depth * i / 3, i > 1 ? '#a8730f' : '#c48a16');
+	layer(0, 0, g => { const f = g.createLinearGradient(-L / 2, -L / 2, L / 2, L / 2); f.addColorStop(0, '#ffe08a'); f.addColorStop(1, '#f0b73a'); return f; });
 }
 // a small white box in perspective with the real proportions: `lying` on the table (seen from above), else standing
 // with its picture side to the viewer, turned a little to the right (like the choice cards)
@@ -42,8 +54,14 @@ function drawMiniBox(g, cx, cy, size, lying, alpha = 1, D = 4) {
 	g.restore();
 }
 // photo: an image to print into the frame (the choice cards); the 3D box lays its photo on as a plane instead
-export const photoTitle = p => (p && (p.desc || p.place)) || '';
-export function drawArt(c, photo = null, caption = '') {
+// the photo's own title (AWP's description), in the game's language when there is a translation, with a capital first letter
+let titles = null;
+export const loadTitles = () => fetch(new URL('titles-de.json' + new URL(import.meta.url).search, import.meta.url)).then(r => r.json()).then(j => (titles = j)).catch(() => null);
+export function photoTitle(p) {
+	const en = (p && (p.desc || p.place)) || '', s = (getLang() === 'de' && titles && titles[en]) || en;
+	return s.charAt(0).toUpperCase() + s.slice(1);
+}
+export function drawArt(c, photo = null, caption = '', placeholder = false) {
 	const g = c.getContext('2d'), k = c.width / BOX.lidW;
 	paintField(g, c.width, c.height, 118 * c.width / 1024);
 	if (photo) {
@@ -54,15 +72,19 @@ export function drawArt(c, photo = null, caption = '') {
 	g.strokeStyle = 'rgba(255,255,255,.6)'; g.lineWidth = 2.5 * c.width / 1024;
 	const fx = (BOX.lidW / 2 + ART.photoX - half) * k, fy = (BOX.lidW / 2 + ART.photoY - half) * k;
 	g.strokeRect(fx, fy, 2 * half * k, 2 * half * k);
-	// the maker's name always on top, centred, the jigsaw-piece symbol right behind it
-	const band = fy, fs = band * 0.38, ym = band * 0.52;
-	g.fillStyle = 'rgba(244,239,230,.96)'; g.textAlign = 'left'; g.textBaseline = 'middle'; g.font = `700 ${Math.round(fs)}px ${FAMILY}, system-ui, sans-serif`;
-	const tw = g.measureText(BRAND).width, sz = fs * 1.05, gapI = fs * 0.55, gw = sz + gapI + tw + fs * 1.4, g0 = (c.width - gw) / 2, x0 = g0 + sz + gapI;   // sign + name + symbol, centred together
-	g.fillText(BRAND, x0, ym);
-	drawPiece(g, x0 + tw + fs * 0.9, ym, fs * 0.95, '#ffcf5a');
-	// the "choose another puzzle" sign left of the name: a small white 3 x 3 grid of symbolic boxes
-	{ const cell = sz / 3, bx = g0, by = ym - sz / 2;
-		g.fillStyle = 'rgba(244,239,230,.96)';
+	if (placeholder) {   // no puzzle chosen yet: the grid of boxes, large, where the picture will be
+		const cell = ART.photo * k / 3, x0 = fx + (half - ART.photo / 2) * k, y0 = fy + (half - ART.photo / 2) * k; g.fillStyle = 'rgba(244,239,230,.96)';
+		for (let i = 0; i < 3; i++) for (let j = 0; j < 3; j++) { const mid = i === 1 && j === 1; drawMiniBox(g, x0 + (i + 0.5) * cell, y0 + (j + 0.5) * cell, cell * (mid ? 1.05 : 0.8), mid, mid ? 1 : 0.66); }
+	}
+	// the maker's name on top as wide as the picture; the two signs centred over the left and the right column
+	const band = fy, ym = band * 0.52, pic = 2 * half * k, fcx = fx + pic / 2, colL = fx / 2, colR = (fx + pic + c.width) / 2;
+	g.fillStyle = 'rgba(244,239,230,.96)'; g.textAlign = 'center'; g.textBaseline = 'middle';
+	g.font = `700 100px ${FAMILY}, system-ui, sans-serif`;
+	const fs = Math.min(100 * pic * 0.98 / g.measureText(BRAND).width, band * 0.5);
+	g.font = `700 ${Math.round(fs)}px ${FAMILY}, system-ui, sans-serif`; g.fillText(BRAND, fcx, ym);
+	drawPiece3D(g, colR, ym, Math.min(fs * 1.05, (c.width - fx - pic) * 0.8));
+	// the "choose another puzzle" sign: a small white 3 x 3 grid of symbolic boxes
+	{ const sz = Math.min(fs * 1.05, fx * 0.8), cell = sz / 3, bx = colL - sz / 2, by = ym - sz / 2;
 		for (let i = 0; i < 3; i++) for (let j = 0; j < 3; j++) {
 			const mid = i === 1 && j === 1;   // the middle one, the chosen puzzle: bigger, lying on the table
 			drawMiniBox(g, bx + (i + 0.5) * cell, by + (j + 0.5) * cell, cell * (mid ? 1.15 : 0.78), mid, mid ? 1 : 0.66);
@@ -70,8 +92,9 @@ export function drawArt(c, photo = null, caption = '') {
 	// the photo's own title under the picture, centred, as large as it fits
 	if (caption) {
 		const bottom = fy + 2 * half * k, cy2 = bottom + (c.height - bottom) * 0.46, maxW = 2 * half * k * 0.98;
-		let f = band * 0.3; g.textAlign = 'center'; g.fillStyle = 'rgba(244,239,230,.94)';
-		for (; f > band * 0.17; f *= 0.94) { g.font = `600 ${Math.round(f)}px ${FAMILY}, system-ui, sans-serif`; if (g.measureText(caption).width <= maxW) break; }
+		let f = band * 0.22; g.textAlign = 'center'; g.fillStyle = 'rgba(244,239,230,.94)';
+		for (; f > band * 0.1; f *= 0.94) { g.font = `400 ${Math.round(f)}px system-ui, sans-serif`; if (g.measureText(caption).width <= maxW) break; }
+		g.font = `400 ${Math.round(f)}px system-ui, sans-serif`;
 		let txt = caption; while (txt.length > 1 && g.measureText(txt).width > maxW) txt = txt.slice(0, -1);
 		if (txt !== caption) txt = txt.replace(/\s+\S*$/, '').replace(/[\s,.;:]+$/, '') + '…';
 		g.fillText(txt, (c.width / 2) + ART.photoX * k, cy2);
@@ -90,7 +113,7 @@ export function drawWall(c) {
 	}
 	const x = (1024 - (w + gap + icon)) / 2;
 	g.fillText(text, x, h * 0.52);
-	drawPiece(g, x + w + gap + icon / 2, h * 0.52, icon, '#ffcf5a');
+	drawPiece3D(g, x + w + gap + icon / 2, h * 0.52, icon);
 }
 // the box's lettering: a humanist sans like a real puzzle box's (Carlito Bold, OFL, subset — brand.woff; brand-OFL.txt)
 export const FAMILY = 'AWPBrand';
