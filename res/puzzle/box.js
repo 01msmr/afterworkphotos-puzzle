@@ -7,7 +7,8 @@
 // the lid are "things" for the hands: pos, quat, grab, hold, release.
 import * as THREE from 'three';
 import { T, cardboardNormal } from 'puzzle/piece';
-import { ChoicePanel } from 'puzzle/settings';
+import { ChoicePanel, drawPiece } from 'puzzle/settings';
+import { t } from 'puzzle/i18n';
 
 export const BOX = { w: 0.18, h: 0.06, wall: 0.004, clear: 0.0015 };
 BOX.lidW = BOX.w + 2 * (BOX.clear + BOX.wall);   // the lid's inner width = the box's outer width + play
@@ -38,18 +39,51 @@ function tray(w, h, wall, mat, parent) {
 	part(wall, h, w - 2 * wall, (w - wall) / 2, h / 2, 0); part(wall, h, w - 2 * wall, -(w - wall) / 2, h / 2, 0);
 }
 
+// ---- the printing: all in plane units of the lid's top (x right, y up the picture), metres
+const ART = { photo: 0.134, photoY: 0.0065, frame: 0.0035 };   // the photo's side, its centre's offset below the middle (y = -photoY), the gap to the thin frame line
+// a quatrefoil pattern like the border of a puzzle box, faint on teal
+function paintField(g, W, H, step) {
+	const grad = g.createLinearGradient(0, 0, W, H); grad.addColorStop(0, '#0e4562'); grad.addColorStop(1, '#16546f');
+	g.fillStyle = grad; g.fillRect(0, 0, W, H);
+	g.strokeStyle = 'rgba(255,255,255,.075)'; g.lineWidth = Math.max(1.5, step * 0.03);
+	for (let y = -step; y < H + step; y += step) for (let x = -step; x < W + step; x += step) {
+		const cx = x + step / 2, cy = y + step / 2, r = step * 0.24, d = step * 0.17;
+		for (const [ox, oy] of [[d, 0], [-d, 0], [0, d], [0, -d]]) { g.beginPath(); g.arc(cx + ox, cy + oy, r, 0, Math.PI * 2); g.stroke(); }
+		g.beginPath(); g.arc(cx, cy, step * 0.46, 0, Math.PI * 2); g.stroke();
+	}
+}
+function printedPattern() {
+	const c = document.createElement('canvas'); c.width = c.height = 256;
+	paintField(c.getContext('2d'), 256, 256, 64);
+	const tx = new THREE.CanvasTexture(c); tx.colorSpace = THREE.SRGBColorSpace; tx.wrapS = tx.wrapT = THREE.RepeatWrapping; tx.anisotropy = 4;
+	return tx;
+}
+function makeArt() {
+	const c = document.createElement('canvas'); c.width = c.height = 1024;
+	const g = c.getContext('2d'), k = 1024 / BOX.lidW;
+	paintField(g, 1024, 1024, 118);
+	const half = ART.photo / 2 + ART.frame;                      // the thin light line round the photo
+	g.strokeStyle = 'rgba(255,255,255,.6)'; g.lineWidth = 2.5;
+	g.strokeRect((BOX.lidW / 2 - half) * k, (BOX.lidW / 2 + ART.photoY - half) * k, 2 * half * k, 2 * half * k);
+	const tx = new THREE.CanvasTexture(c); tx.colorSpace = THREE.SRGBColorSpace; tx.anisotropy = 4;
+	return { tex: tx };
+}
+
 export class Box {
 	constructor({ root, board, photo }) {
 		this.root = root; this.board = board;
 		const normal = cardboardNormal(); normal.repeat.set(4, 4);
 		const card = c => new THREE.MeshStandardMaterial({ color: c, roughness: 0.88, normalMap: normal, normalScale: new THREE.Vector2(0.4, 0.4) });
-		this.mats = { body: card(0xa6957c), lid: card(0x6f6355), photo: new THREE.MeshStandardMaterial({ map: photo, roughness: 0.45, metalness: 0 }) };
+		const teal = card(0xffffff); teal.map = printedPattern(); teal.map.repeat.set(3, 3);
+		this.mats = { body: card(0xa6957c), lid: teal, photo: new THREE.MeshStandardMaterial({ map: photo, roughness: 0.45, metalness: 0 }) };
 		this.bodyObj = new THREE.Group(); tray(BOX.w, BOX.h, BOX.wall, this.mats.body, this.bodyObj);
 		this.lidObj = new THREE.Group(); tray(BOX.lidW, BOX.lidH, BOX.wall, this.mats.lid, this.lidObj);
-		// the photo on the floor's outer face, which is the top once the lid is turned over
-		const pic = new THREE.Mesh(new THREE.PlaneGeometry(BOX.lidW - 0.012, BOX.lidW - 0.012), this.mats.photo);
-		pic.rotation.x = Math.PI / 2; pic.position.y = -0.0003; pic.receiveShadow = true;
-		this.lidObj.add(pic);
+		// the lid's top, like a puzzle box: a printed teal field, the photo in a thin frame, a header band above
+		// (the piece count with the jigsaw-piece icon, the START button) and a caption band below (language, sound)
+		this.art = makeArt();
+		const flat = (geo, mat, y, z = 0) => { const m = new THREE.Mesh(geo, mat); m.rotation.x = Math.PI / 2; m.position.set(0, y, z); m.receiveShadow = true; this.lidObj.add(m); return m; };
+		flat(new THREE.PlaneGeometry(BOX.lidW, BOX.lidW), new THREE.MeshStandardMaterial({ map: this.art.tex, roughness: 0.7, metalness: 0 }), -0.00015);
+		flat(new THREE.PlaneGeometry(ART.photo, ART.photo), this.mats.photo, -0.0003, -ART.photoY);
 		root.add(this.bodyObj, this.lidObj);
 
 		this.body = this._thing('body'); this.lid = this._thing('lid'); this.lid.attached = true;
@@ -64,20 +98,20 @@ export class Box {
 	// player looks at, +z) — on the lid's wall while it is on — and all of them on the picture side of the lid,
 	// along its bottom edge
 	addSettings(settings) {
-		const body = new ChoicePanel({ settings: settings.filter(s => s.key === 'size'), width: 0.15, height: 0.046, em: 0.021 });
-		body.group.position.set(0, BOX.h / 2, BOX.w / 2);
-		this.bodyObj.add(body.group);
-		const pic = BOX.lidW - 0.012, lid = new ChoicePanel({ settings, width: 0.168, height: 0.046, em: 0.0105, bg: true });
-		lid.group.rotation.x = Math.PI / 2;                       // flat on the photo: its up is the picture's up, out is the lid's top
-		lid.group.position.set(0, -0.0003, -(pic / 2 - lid.H / 2 - 0.004));
-		this.lidObj.add(lid.group);
-		// the same piece-count radios on the lid's front wall (the lid covers the box's own while it is on)
-		const front = new ChoicePanel({ settings: settings.filter(s => s.key === 'size'), width: 0.15, height: 0.046, em: 0.021 });
-		front.group.rotation.x = Math.PI;                         // the lid is turned over: its wall's outside faces the player, its up is down
-		front.group.position.set(0, BOX.lidH / 2, -BOX.lidW / 2);
-		this.lidObj.add(front.group);
-		body.enabled = () => !this.lid.attached;                  // only reachable with the lid off
-		this.panels = [body, lid, front];
+		const by = (...keys) => settings.filter(s => keys.includes(s.key));
+		const sizeAndGo = by('size', 'start'), icon = (g, k, i) => drawPiece(g, i.at('size'), i.yMid, i.em * 1.15, 'rgba(244,239,230,.92)');
+		const sizeRow = (width, height, em) => ({ settings: sizeAndGo, width, height, em, gapAfter: { size: 1.7 }, decor: icon });
+		// every setting is printed on the lid's picture side: header band (piece count, START) and caption band (language, sound)
+		const hw = BOX.lidW / 2;
+		const plane = (panel, yc) => { panel.group.rotation.x = Math.PI / 2; panel.group.position.set(0, -0.0005, yc); this.lidObj.add(panel.group); };
+		const headTop = hw - 0.002, headBot = -ART.photoY + ART.photo / 2 + ART.frame + 0.002;      // header band between the frame's top and the lid's edge
+		const header = new ChoicePanel({ ...sizeRow(0.176, headTop - headBot, 0.0165), width: 0.176, height: headTop - headBot });
+		plane(header, (headTop + headBot) / 2);
+		const capTop = -ART.photoY - ART.photo / 2 - ART.frame - 0.002, capBot = -hw + 0.002;
+		const caption = new ChoicePanel({ settings: by('lang', 'sound'), width: 0.176, height: capTop - capBot, em: 0.0072, inactive: 0.8, captions: true, capEm: 0.0048, align: 'center' });
+		plane(caption, (capTop + capBot) / 2);
+		this.ui = { header, caption };
+		this.panels = [header, caption];
 		this.syncSettings(false);
 	}
 	syncSettings(animate = true) { this.panels.forEach(p => p.sync(animate)); }
@@ -254,6 +288,6 @@ export class Box {
 		this.unpack();
 		this.root.remove(this.bodyObj, this.lidObj);
 		this.bodyObj.traverse(o => o.geometry && o.geometry.dispose()); this.lidObj.traverse(o => o.geometry && o.geometry.dispose());
-		this.mats.body.dispose(); this.mats.lid.dispose(); this.mats.photo.dispose();
+		this.mats.body.dispose(); this.mats.lid.map.dispose(); this.mats.lid.dispose(); this.mats.photo.dispose(); this.art.tex.dispose();
 	}
 }

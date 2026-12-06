@@ -12,7 +12,7 @@ import { sound } from 'puzzle/sound';
 import { winWave, headlines, createFinale } from 'puzzle/win';
 import { loadFont } from 'puzzle/letters';
 import { t, applyDom, onLang } from 'puzzle/i18n';
-import { createSettings, optionText } from 'puzzle/settings';
+import { createSettings, optionText, isButton } from 'puzzle/settings';
 
 const $ = id => document.getElementById(id);
 const params = new URLSearchParams(location.search);
@@ -169,10 +169,11 @@ async function offerXR() {
 
 // ---- settings -----------------------------------------------------------------------------------------------------
 // one list (settings.js): on the box and the lid in the headset, here in the start card
-app.settings = createSettings({ getSize: () => (app.board ? app.board.N : N), setSize: n => startGame(n) });
+// the piece count is only chosen (N); the game starts with the START button (box, lid, start card)
+app.settings = createSettings({ getSize: () => N, setSize: n => select(n), start: () => { sound.unlock(); startGame(N); } });
 function renderSettingsDom() {
 	const box = $('settings'); box.textContent = '';
-	for (const s of app.settings.filter(s => s.key !== 'size')) {
+	for (const s of app.settings.filter(s => s.key !== 'size' && !isButton(s))) {
 		const row = document.createElement('div'), seg = document.createElement('div'), lab = document.createElement('span');
 		row.className = 'setrow'; seg.className = 'seg'; seg.setAttribute('role', 'radiogroup'); lab.textContent = t(s.label);
 		for (const o of s.options) {

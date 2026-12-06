@@ -79,7 +79,7 @@ export async function startXR({ app, fitCamera, input, onEnd }) {
 			return [
 				{ label: `${t('hint')} · ${b.hints}`, disabled: b.hints <= 0 || b.won || !!(app.box && app.box.full), run: () => { if (b.hint()) sound.hint(); } },
 				{ label: t('shuffle'), run: () => app.startGame(b.N) },
-				{ label: `${t('size')} · ${b.N * b.N}`, run: () => app.startGame(sizes[(sizes.indexOf(b.N) + 1) % sizes.length]) },
+				{ label: `${t('size')} · ${app.settings[0].get() ** 2}`, run: () => { const s = app.settings[0]; s.set(sizes[(sizes.indexOf(s.get()) + 1) % sizes.length]); if (app.box) app.box.syncSettings(); } },   // chosen only — START on the box begins
 				{ label: t('quit'), run: () => session.end() },
 			];
 		},

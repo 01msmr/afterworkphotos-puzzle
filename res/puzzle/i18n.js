@@ -9,7 +9,7 @@ const STR = {
 		xrStart: 'In XR starten', xrEnd: 'XR beenden', xrFail: 'XR ließ sich nicht starten: ',
 		help: 'Ziehen: Teil bewegen · Mausrad / zwei Finger: drehen · Rechtsklick / langer Druck: umdrehen',
 		again: 'Nochmal', fastest: 'Schnellste Zeiten', pieces: 'Teile', photoFail: 'Das Foto ließ sich nicht laden.',
-		calibrate: 'Lege eine Hand flach\nauf die Tischmitte', quit: 'Beenden', newRecord: 'Neue Bestzeit!', settings: 'Einstellungen', language: 'Sprache', sound: 'Ton', on: 'AN', off: 'AUS', pieceCount: 'Teile',
+		calibrate: 'Lege eine Hand flach\nauf die Tischmitte', quit: 'Beenden', newRecord: 'Neue Bestzeit!', settings: 'Einstellungen', language: 'Sprache', sound: 'Ton', on: 'AN', off: 'AUS', pieceCount: 'Teile', startBtn: 'START', brand: 'afterworkphotos Puzzle',
 	},
 	en: {
 		eyebrow: 'Puzzle of the day', h1: 'A photo, cut into pieces', sub: 'Place and title stay secret until it is solved.',
@@ -19,7 +19,7 @@ const STR = {
 		xrStart: 'Start in XR', xrEnd: 'End XR', xrFail: 'XR could not start: ',
 		help: 'Drag: move a piece · Mouse wheel / two fingers: turn · Right click / long press: flip',
 		again: 'Again', fastest: 'Fastest times', pieces: 'pieces', photoFail: 'The photo could not be loaded.',
-		calibrate: 'Lay one hand flat\non the middle of the table', quit: 'Quit', newRecord: 'New record!', settings: 'Settings', language: 'Language', sound: 'Sound', on: 'ON', off: 'OFF', pieceCount: 'Pieces',
+		calibrate: 'Lay one hand flat\non the middle of the table', quit: 'Quit', newRecord: 'New record!', settings: 'Settings', language: 'Language', sound: 'Sound', on: 'ON', off: 'OFF', pieceCount: 'Pieces', startBtn: 'START', brand: 'afterworkphotos Puzzle',
 	},
 };
 const stored = () => { try { return localStorage.getItem('awp-puzzle-lang'); } catch { return null; } };

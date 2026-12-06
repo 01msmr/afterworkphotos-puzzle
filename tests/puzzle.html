@@ -766,7 +766,7 @@ await row('i18n: German and English — same keys, DOM text, dates, the language
 	const i = await import('puzzle/i18n'); const { dateText } = await import('puzzle/data');
 	i.setLang('de'); const de = i.t('start'); i.setLang('en'); const en = i.t('start');
 	assert(de === 'Puzzle starten' && en === 'Start puzzle', 'two languages');
-	const keys = ['eyebrow', 'h1', 'sub', 'sizeAria', 'suggested', 'start', 'resume', 'note', 'hint', 'hintTitle', 'shuffle', 'size', 'sizeTitle', 'xrStart', 'xrEnd', 'xrFail', 'help', 'again', 'fastest', 'pieces', 'photoFail', 'calibrate', 'quit', 'newRecord', 'settings', 'language', 'sound', 'on', 'off', 'pieceCount'];
+	const keys = ['eyebrow', 'h1', 'sub', 'sizeAria', 'suggested', 'start', 'resume', 'note', 'hint', 'hintTitle', 'shuffle', 'size', 'sizeTitle', 'xrStart', 'xrEnd', 'xrFail', 'help', 'again', 'fastest', 'pieces', 'photoFail', 'calibrate', 'quit', 'newRecord', 'settings', 'language', 'sound', 'on', 'off', 'pieceCount', 'startBtn'];
 	for (const l of ['de', 'en']) { i.setLang(l); for (const k of keys) assert((i.t(k) !== k || k === 'pieces') && i.t(k).length, `${l}: ${k}`); }
 	const box = document.createElement('div'); box.innerHTML = '<b data-i18n="again"></b><i data-i18n-title="hintTitle"></i><u data-i18n-aria="sizeAria"></u>';
 	i.setLang('de'); i.applyDom(box); assert(box.children[0].textContent === 'Nochmal' && box.children[1].title === 'Hinweis (H)' && box.children[2].getAttribute('aria-label') === 'Größe', 'de DOM');
@@ -780,20 +780,21 @@ await row('i18n: German and English — same keys, DOM text, dates, the language
 const { createSettings, ChoicePanel, createPoker, optionText } = await import('puzzle/settings');
 const { sound: realSound } = await import('puzzle/sound'); const i18n = await import('puzzle/i18n'); const { loadFont: lf } = await import('puzzle/letters');
 await lf();
-const mkSettings = () => { const st = { n: 12 }; const S = createSettings({ getSize: () => st.n, setSize: n => (st.n = n) }); return { S, st }; };
-await row('settings: one list — piece count, language, sound — with get/set; the texts of the options', () => {
+const mkSettings = () => { const st = { n: 12, started: 0 }; const S = createSettings({ getSize: () => st.n, setSize: n => (st.n = n), start: () => st.started++ }); S.by = k => S.find(s => s.key === k); return { S, st }; };
+await row('settings: one list — piece count, START, language, sound — with get/set; the piece count is only chosen, START starts', () => {
 	const { S, st } = mkSettings();
-	assert(S.map(s => s.key).join() === 'size,lang,sound', 'the list');
-	assert(S[0].options.map(optionText).join() === '64,144,256', 'sizes shown as piece counts');
-	S[0].set(16); assert(st.n === 16 && S[0].get() === 16);
-	S[1].set('de'); assert(i18n.getLang() === 'de'); S[1].set('en'); assert(i18n.getLang() === 'en'); S[1].set('de');
-	const was = realSound.muted; S[2].set(false); assert(realSound.muted && S[2].get() === false); S[2].set(true); assert(!realSound.muted); realSound.setMuted(was);
-	assert(S[2].options.map(optionText).join() === 'AN,AUS', 'localised: ' + S[2].options.map(optionText));
+	assert(S.map(s => s.key).join() === 'size,start,lang,sound', 'the list');
+	assert(S.by('size').options.map(optionText).join() === '64,144,256', 'sizes shown as piece counts');
+	S.by('size').set(16); assert(st.n === 16 && S.by('size').get() === 16 && st.started === 0, 'chosen, nothing started');
+	S.by('start').set('go'); assert(st.started === 1 && S.by('start').get() === null, 'START starts');
+	S.by('lang').set('de'); assert(i18n.getLang() === 'de'); S.by('lang').set('en'); assert(i18n.getLang() === 'en'); S.by('lang').set('de');
+	const was = realSound.muted, snd = S.by('sound'); snd.set(false); assert(realSound.muted && snd.get() === false); snd.set(true); assert(!realSound.muted); realSound.setMuted(was);
+	assert(snd.options.map(optionText).join() === 'AN,AUS', 'localised: ' + snd.options.map(optionText));
 });
 await row('settings: options on the box — the chosen option in gold 3D letters that zoom in, the one before zooming out; hit areas by slot', () => {
 	const { S, st } = mkSettings();
-	const p = new ChoicePanel({ settings: [S[0]], width: 0.15, height: 0.046, em: 0.02 });
-	assert(p.slots.length === 3 && p.slots.every(s => s.w > 0.04), 'three slots');
+	const p = new ChoicePanel({ settings: [S.by('size')], width: 0.15, height: 0.046, em: 0.02 });
+	assert(p.slots.length === 3 && p.slots.every(s => s.w > 0.02), 'three slots');
 	p.sync(false);
 	const cur = () => Object.values(p.shown)[0];
 	assert(cur() && cur().letters.length === 3, 'the chosen "144" is three 3D letters');
@@ -806,28 +807,27 @@ await row('settings: options on the box — the chosen option in gold 3D letters
 	for (let i = 0; i < 90; i++) p.update(1 / 60);
 	assert(p.leaving.length === 0 && cur().letters.every(L => Math.abs(L.mesh.scale.x - L.em) < 1e-9), 'settled');
 	const s0 = p.slots[0]; assert(p.slotAt(new THREE.Vector3(s0.cx, 0.01, 0)) === s0 && p.slotAt(new THREE.Vector3(0, 0.5, 0)) === null, 'slot hit test');
-	const all = new ChoicePanel({ settings: S, width: 0.168, height: 0.046, em: 0.0105, bg: true }); assert(all.slots.length === 7); all.sync(false); assert(Object.keys(all.shown).length === 3);
+	const all = new ChoicePanel({ settings: S, width: 0.168, height: 0.02, em: 0.0072, captions: true, align: 'center' }); assert(all.slots.length === 8 && all.slots.every(s => s.cx - s.w / 2 >= -0.084 - 1e-9 && s.cx + s.w / 2 <= 0.084 + 1e-9), 'eight slots, all inside the panel'); all.sync(false); assert(Object.keys(all.shown).length === 3, 'size, language, sound have a chosen one; the button has none');
 	p.dispose(); all.dispose();
 });
 const mkBoxS = () => { const r = mkBox(); const { S, st } = mkSettings(); r.box.addSettings(S); return { ...r, S, st }; };
-await row('settings: the box carries the piece count on its front wall, the lid all settings on the photo side along its bottom edge, upright for the player', () => {
-	const { box } = mkBoxS(); const [body, lid] = box.panels;
-	box.bodyObj.updateWorldMatrix(true, true); box.lidObj.updateWorldMatrix(true, true);
+await row('settings: the box front wall and the lid\'s front wall carry the piece count and START; the lid\'s top a header band (count, START) and a caption band (language, sound), upright for the player', () => {
+	const { box } = mkBoxS(); const { header, caption } = box.ui;
+	box.lidObj.updateWorldMatrix(true, true);
 	const out = p => new THREE.Vector3(0, 0, 1).transformDirection(p.group.matrixWorld), up = p => new THREE.Vector3(0, 1, 0).transformDirection(p.group.matrixWorld), at = p => p.group.getWorldPosition(new THREE.Vector3());
-	assert(out(body).z > 0.99 && up(body).y > 0.99, 'the front wall, upright');
-	near(at(body).z, box.body.pos.z + BOX.w / 2, 1e-6);
-	assert(out(lid).y > 0.99, 'on the photo, facing up'); assert(up(lid).z < -0.99, 'its up points away from the player: readable from the front');
-	assert(at(lid).z > box.body.pos.z + 0.05, 'at the bottom edge (the player\'s side)');
-	const front = box.panels[2]; box.lidObj.updateWorldMatrix(true, true);
-	assert(out(front).z > 0.99 && up(front).y > 0.99, 'the lid\'s front wall carries the piece count too, upright, facing the player'); near(at(front).y, 0.032, 0.002, 'mid-height');
-	assert(!body.enabled() && front.enabled(), 'the box\'s own wall is covered while the lid is on'); box.lid.grab(); assert(body.enabled(), 'reachable with the lid off');
-	assert(box.panels.every(p => Object.keys(p.shown).length), 'letters set'); assert(body.slots.length === 3 && lid.slots.length === 7 && front.slots.length === 3);
+	assert(box.panels.length === 2, 'all settings on the lid\'s picture side, none on the walls');
+	for (const p of [header, caption]) { assert(out(p).y > 0.99, 'on the lid\'s top, facing up'); assert(up(p).z < -0.99, 'its up points away from the player: readable from the front'); }
+	assert(at(header).z < box.body.pos.z - 0.05 && at(caption).z > box.body.pos.z + 0.05, 'header at the far edge, caption at the player\'s');
+	assert(box.panels.every(p => Object.keys(p.shown).length), 'letters set');
+	assert(header.slots.length === 4 && header.slots.some(s => s.setting.key === 'start') && caption.slots.length === 4 && caption.caps.length === 2, 'what is where');
+	const sizeEdge = header.edges.size; assert(sizeEdge > header.slots[2].cx && sizeEdge < header.slots[3].cx, 'room for the piece icon between the numbers and START');
+	for (const p of box.panels) for (const s of p.slots) assert(s.cx - s.w / 2 >= -p.W / 2 - 1e-9 && s.cx + s.w / 2 <= p.W / 2 + 1e-9, 'inside its panel');
 });
 await row('settings: a fingertip touching a slot chooses it (after being away), a pinch does not, the chosen one is ignored', () => {
-	const { b, box, S, st } = mkBoxS(); const body = box.panels[0], chosen = []; box.lid.grab();   // lid off: the box's own wall is reachable
+	const { b, box, S, st } = mkBoxS(); const body = box.panels[0], chosen = [];
 	const B = fakeHand('left'); B.set({ at: new THREE.Vector3(0.6, 1.3, 0.6), gap: 0.05 });
 	const poker = createPoker({ hands: [B], getPanels: () => box.panels, onChoose: s => chosen.push(s.v) });
-	const slot = v => body.slots.find(s => s.v === v);
+	const slot = v => body.slots.find(s => s.v === v), go = body.slots.find(s => s.setting.key === 'start');
 	const tipTo = (s, z, panel = body) => { const w = panel.group.localToWorld(new THREE.Vector3(s.cx, 0, z)), d = w.sub(B.joints['index-finger-tip'].position); for (const k in B.joints) B.joints[k].position.add(d); };
 	tipTo(slot(16), 0.005 + 0.012); poker.update(0.02); assert(!chosen.length && body.hover === slot(16), 'hover only');
 	tipTo(slot(16), 0.005 - 0.001); poker.update(0.02); assert(chosen.join() === '16' && st.n === 16, 'touch chooses: ' + chosen);
@@ -838,8 +838,11 @@ await row('settings: a fingertip touching a slot chooses it (after being away), 
 	B.joints['thumb-tip'].position.copy(B.joints['index-finger-tip'].position).add(new THREE.Vector3(0.011, 0, 0));       // pinching
 	tipTo(slot(8), 0.005 - 0.001); B.joints['thumb-tip'].position.copy(B.joints['index-finger-tip'].position).add(new THREE.Vector3(0.011, 0, 0)); poker.update(0.5);
 	assert(chosen.length === 1, 'a pinch grabs, it does not press');
-	// the lid's strip: language
-	const lid = box.panels[1], en = lid.slots.find(s => s.setting.key === 'lang' && s.v === 'en');
+	B.set({ at: new THREE.Vector3(0.6, 1.3, 0.6), gap: 0.05 });
+	tipTo(go, 0.005 + 0.02); poker.update(0.5); tipTo(go, 0.005 - 0.001); poker.update(0.5);
+	assert(st.started === 1 && body.leaving.some(e => e.pulse), 'START starts the game, its letters pop');
+	// the lid's caption band: language
+	const lid = box.ui.caption, en = lid.slots.find(s => s.setting.key === 'lang' && s.v === 'en');
 	B.set({ at: new THREE.Vector3(0.6, 1.3, 0.6), gap: 0.05 });
 	tipTo(en, 0.005 + 0.02, lid); poker.update(0.5); tipTo(en, 0.005 - 0.001, lid); poker.update(0.5);
 	assert(i18n.getLang() === 'en', 'language chosen on the lid'); i18n.setLang('de');
