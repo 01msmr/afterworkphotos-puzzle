@@ -89,7 +89,7 @@ export class Box {
 		const plane = (panel, yc, parent = this.lidObj, xc = 0) => { panel.group.rotation.x = Math.PI / 2; panel.group.position.set(xc, -0.0005, yc); parent.add(panel.group); };
 		// the piece count at the right edge of the picture, one under the other (the title with its piece symbol is printed on top)
 		const colX = (ART.photoX + half + hw) / 2;
-		const count = new ChoicePanel({ settings: by('size'), width: hw - ART.photoX - half - 0.007, height: 2 * half - 0.004, em: 0.0105, vertical: true });
+		const count = new ChoicePanel({ settings: by('size'), width: hw - ART.photoX - half - 0.007, height: 2 * half - 0.004, em: 0.0105, inactive: 0.68, vertical: true });
 		plane(count, -ART.photoY, this.lidObj, colX);
 		// caption band below the picture: hint, language, sound
 		const capTop = -ART.photoY - half - 0.002, capBot = -hw + 0.002;
