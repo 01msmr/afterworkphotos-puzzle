@@ -95,13 +95,12 @@ export class Box {
 		const capTop = -ART.photoY - half - 0.002, capBot = -hw + 0.002;
 		const caption = new ChoicePanel({ settings: by('hint', 'lang', 'sound'), width: 2 * half, height: capTop - capBot, em: 0.0072, inactive: 0.72, captions: true, capEm: 0.0048, align: 'center' });
 		plane(caption, (capTop + capBot) / 2, this.lidObj, ART.photoX);
-		// START: white text in a red disc (90 % opaque, flat like the print), in the middle of the lid
-		const R = 0.0165;
+		// START and stop: the same size, in the lid's corner at the player's right; only the one that is active shows
+		const R = 0.0135, cx = hw - R - 0.009, cz = -hw + R + 0.009;
 		const start = new ChoicePanel({ settings: by('start'), width: 2 * R, height: 2 * R, em: 0.0075, align: 'center' });
-		plane(start, 0);
-		// quit: a small round button with a stop square, right beside START
-		const quit = new ChoicePanel({ settings: by('quit'), width: 0.011, height: 0.011, em: 0.0075 });
-		quit.group.rotation.x = Math.PI / 2; quit.group.position.set(R + 0.0095, -0.0005, 0); this.lidObj.add(quit.group);
+		plane(start, cz, this.lidObj, cx); start.group.position.y = -0.0009;   // above the neighbouring panels' rectangles
+		const quit = new ChoicePanel({ settings: by('quit'), width: 2 * R, height: 2 * R, em: 0.0075, align: 'center' });
+		plane(quit, cz, this.lidObj, cx); quit.group.position.y = -0.0009;
 		// START while no game runs (the box full, or a finished one), the stop button while one does
 		start.enabled = () => !this.running; quit.enabled = () => this.running;
 		this.ui = { count, caption, start, quit };

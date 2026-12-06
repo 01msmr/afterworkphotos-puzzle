@@ -36,7 +36,8 @@ const INK = '#f1ebe0', MUTE = '#cbc4b6', GOLD = '#ffcf5a';
 // printing after layout (the puzzle-piece icon).
 export class ChoicePanel {
 	constructor({ settings, width, height, em, inactive = 0.46, captions = false, capEm = em * 0.5, align = 'left', decor = null, gapAfter = {}, vertical = false }) {
-		this.gapAfter = gapAfter; this.vertical = vertical;   // vertical: the options one under the other (a lone setting) this.f0 = settings.length === 1 && settings[0].style === 'stop' ? 1 : 0;   // (a lone round button fills its panel)
+		this.gapAfter = gapAfter; this.vertical = vertical;   // vertical: the options one under the other
+		this.f0 = settings.length === 1 && settings[0].style === 'stop' ? 1 : 0;   // a lone round button fills its panel
 		this.settings = settings; this.W = width; this.H = height; this.em0 = em; this.inactive = inactive; this.captions = captions;
 		this.capEm0 = capEm; this.align = align; this.decor = decor;
 		this.group = new THREE.Group();
@@ -57,7 +58,7 @@ export class ChoicePanel {
 				if (isToggle(s)) { const cur = s.options.find(o => o.v === s.get()) || s.options[0]; rows.push({ setting: s, v: null, o: cur, str: optionText(cur) }); }
 				else for (const o of s.options) rows.push({ setting: s, v: o.v, o, str: optionText(o) });
 			}
-			const n = rows.length, pitch = Math.min(this.H / n, this.em0 * 3.4);
+			const n = rows.length, pitch = Math.min(this.H / n, this.em0 * 2.1);
 			this.slots = rows.map((r, i) => ({ ...r, cx: 0, cy: ((n - 1) / 2 - i) * pitch, w: this.W, h: pitch }));
 			this.caps = []; this.edges = {}; this.f = 1; this.em = em0; this.capEm = capEm0; this.xEnd = this.W / 2; this.hover = null;
 			return;

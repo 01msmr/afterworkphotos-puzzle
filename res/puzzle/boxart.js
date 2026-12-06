@@ -31,11 +31,12 @@ export function drawArt(c, photo = null) {
 	g.strokeStyle = 'rgba(255,255,255,.6)'; g.lineWidth = 2.5 * c.width / 1024;
 	const fx = (BOX.lidW / 2 + ART.photoX - half) * k, fy = (BOX.lidW / 2 + ART.photoY - half) * k;
 	g.strokeRect(fx, fy, 2 * half * k, 2 * half * k);
-	// the maker's name always on top, left-aligned with the frame, the jigsaw-piece symbol right behind it
+	// the maker's name always on top, centred, the jigsaw-piece symbol right behind it
 	const band = fy, fs = band * 0.46, ym = band * 0.52;
 	g.fillStyle = 'rgba(244,239,230,.96)'; g.textAlign = 'left'; g.textBaseline = 'middle'; g.font = `700 ${Math.round(fs)}px ${FAMILY}, system-ui, sans-serif`;
-	g.fillText(BRAND, fx, ym);
-	drawPiece(g, fx + g.measureText(BRAND).width + fs * 0.9, ym, fs * 0.95, '#ffcf5a');
+	const tw = g.measureText(BRAND).width, gw = tw + fs * 1.4, x0 = (c.width - gw) / 2;   // name + symbol centred on the lid
+	g.fillText(BRAND, x0, ym);
+	drawPiece(g, x0 + tw + fs * 0.9, ym, fs * 0.95, '#ffcf5a');
 	return c;
 }
 

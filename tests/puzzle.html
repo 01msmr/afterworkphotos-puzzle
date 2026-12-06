@@ -816,7 +816,7 @@ await row('settings: every setting on the lid\'s top: count under the picture, h
 	assert(at(count).x > box.body.pos.x + 0.06 && at(side).z > box.body.pos.z + 0.05, 'the count in the right margin, the other settings at the player\'s edge');
 	assert(Object.keys(count.shown).length === 1 && ![side, start].some(p => Object.keys(p.shown).length), 'gold letters only for the piece count; the buttons are printed flat');
 	assert(side.slots.length === 3 && count.vertical && count.slots.length === 3 && count.slots[0].cy > count.slots[1].cy && count.slots[1].cy > count.slots[2].cy && side.slots[0].setting.key === 'hint' && side.slots.filter(s => s.setting.kind === 'toggle').length === 2 && start.slots.length === 1 && box.ui.quit.slots.length === 1, 'what is where');
-	near(at(start).x, box.body.pos.x, 1e-6); near(at(start).z, box.body.pos.z, 1e-6, 'START in the middle of the lid'); assert(at(start).y > box.body.pos.y + BOX.h + BOX.wall, 'flat on the lid');
+	assert(at(start).x > box.body.pos.x + 0.05 && at(start).z > box.body.pos.z + 0.05, 'START in the lid\'s corner at the player\'s right'); near(at(start).x, at(box.ui.quit).x, 1e-6); near(at(start).z, at(box.ui.quit).z, 1e-6, 'stop in the same place'); near(start.W, box.ui.quit.W, 1e-9, 'same size'); assert(at(start).y > box.body.pos.y + BOX.h + BOX.wall, 'flat on the lid');
 	for (const p of box.panels) for (const s of p.slots) assert(s.cx - s.w / 2 >= -p.W / 2 - 1e-9 && s.cx + s.w / 2 <= p.W / 2 + 1e-9, 'inside its panel');
 });
 await row('settings: a fingertip touching a slot chooses it (after being away), a pinch does not, the chosen one is ignored', () => {
