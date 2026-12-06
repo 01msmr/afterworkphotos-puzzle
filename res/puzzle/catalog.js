@@ -10,7 +10,7 @@ export function createCatalog(photos, places = {}) {
 	const inYears = p => yearOf(p) >= st.from && yearOf(p) <= st.to;
 	const fire = () => subs.forEach(f => f());
 	return {
-		lo, hi, state: st, total: photos.length,
+		lo, hi, state: st, total: photos.length, places,
 		byId: id => photos.find(p => p.id === id),
 		list: () => sorted.filter(p => inYears(p) && (!st.places.size || st.places.has(p.place || ''))),
 		// the places of what the years let through, most photos first (the place filter itself is not applied: you can add one)

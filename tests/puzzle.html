@@ -881,12 +881,12 @@ await row('browse (2D): the photo choice opens, lists the thumbnails, filters by
 	const sec = document.createElement('section'); sec.id = 'browse'; sec.hidden = true; document.body.appendChild(sec);
 	const ph = [['a', '2016-05-01', 'X'], ['b', '2018-01-01', 'X'], ['c', '2018-06-01', 'Y'], ['d', '2024-02-02', null]].map(([id, taken, place], n) => ({ id, taken, place, n, thumb: 'img/thumb/' + id + '.jpg' }));
 	const cat = createCatalog(ph, {}), picked = []; const br = createBrowse2D({ catalog: cat, onPick: p => picked.push(p.id), current: () => ph[0] });
-	br.open(); const tiles = () => sec.querySelectorAll('.tile'); assert(!sec.hidden && tiles().length === 4 && sec.querySelectorAll('.chip').length === 3, 'all tiles, a chip per place');
+	br.open(); const tiles = () => sec.querySelectorAll('.tile'); assert(!sec.hidden && tiles().length === 4 && sec.querySelectorAll('#b-ddlist button').length === 4, 'all tiles, a dropdown row per place (and one for all)');
 	const h1 = sec.querySelector('#b-h1'), h2 = sec.querySelector('#b-h2'); assert(h1 && h2 && sec.querySelectorAll('#b-hist div').length === 9, 'one bar per year, two grips');
 	h2.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowLeft' })); assert(cat.state.to === 2023 && sec.querySelector('#b-to').textContent === '2023', 'a grip moves the end of the range');
 	h1.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight' })); assert(cat.state.from === 2017, 'and the start'); cat.reset();
-	cat.setYears(2018, 2018); assert(tiles().length === 2 && sec.querySelectorAll('.chip').length === 2, 'a year: two tiles, its places');
-	sec.querySelector('.chip').click(); assert(tiles().length === 1 && cat.state.places.size === 1, 'a chip filters');
+	cat.setYears(2018, 2018); assert(tiles().length === 2 && sec.querySelectorAll('#b-ddlist button').length === 3, 'a year: two tiles, its places');
+	sec.querySelectorAll('#b-ddlist button')[1].click(); assert(tiles().length === 1 && cat.state.places.size === 1, 'a dropdown row filters'); assert(sec.querySelector('#b-dd').textContent.includes('X') || sec.querySelector('#b-dd').textContent.includes('Y'), 'the dropdown names the choice');
 	tiles()[0].click(); assert(picked.length === 1 && picked[0] === 'c' || picked[0] === 'b', 'picking a tile reports its photo'); sec.remove();
 });
 await row('settings: START shows while no game runs, the stop button while one does', () => {

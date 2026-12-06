@@ -1,7 +1,8 @@
 // Choosing the photo on a screen: the same catalog as the headset's wall (catalog.js), drawn as page —
-// a year range, place chips, a grid of the 200 px thumbnails. Newest first.
+// a year range, a map and a dropdown for the places, a grid of the 200 px thumbnails. Newest first.
 import { t, onLang } from 'puzzle/i18n';
 import { boxCard } from 'puzzle/boxcard';
+import { loadMap, mapView, drawPlaceMap, pinAt } from 'puzzle/placemap';
 
 export function createBrowse2D({ catalog, onPick, current }) {
 	const el = document.getElementById('browse'), imgs = new Map();
@@ -11,7 +12,7 @@ export function createBrowse2D({ catalog, onPick, current }) {
 			<div class="byears"><span id="b-years"></span><b id="b-from"></b>
 				<div id="b-track"><div id="b-hist"></div><div id="b-sel"></div><i class="grip" id="b-h1" tabindex="0"></i><i class="grip" id="b-h2" tabindex="0"></i><div id="b-ticks"></div></div>
 			<b id="b-to"></b></div>
-			<div class="bplaces" id="b-places"></div>
+			<div class="bplaces"><canvas id="b-map" width="720" height="600"></canvas><div class="dd"><button id="b-dd" aria-expanded="false"></button><div id="b-ddlist" hidden></div></div></div>
 		</div>
 		<div id="b-grid"></div>`;
 	const $ = id => el.querySelector('#' + id), grid = $('b-grid'), track = $('b-track'), span = Math.max(1, catalog.hi - catalog.lo);
@@ -47,13 +48,27 @@ export function createBrowse2D({ catalog, onPick, current }) {
 	}, { root: grid, rootMargin: '300px' });
 	const copy = c => { const d = document.createElement('canvas'); d.width = c.width; d.height = c.height; d.getContext('2d').drawImage(c, 0, 0); d.className = 'cardimg'; return d; };
 	const label = p => p || t('unknownPlace');
-	function chips() {
-		const box = $('b-places'); box.textContent = '';
-		for (const { place, count } of catalog.placeList()) {
-			const b = document.createElement('button'); b.className = 'chip'; b.setAttribute('aria-pressed', String(catalog.state.places.has(place)));
-			b.innerHTML = `${label(place)} <small>${count}</small>`; b.onclick = () => catalog.togglePlace(place); box.appendChild(b);
+	// places: a dropdown (a checkbox per place) and the map (a pin per place); both set the same filter
+	const dd = $('b-dd'), ddl = $('b-ddlist'), map = $('b-map'); let placed = [];
+	const coords = Object.values(catalog.places || {}).filter(Boolean), view = coords.length ? mapView(coords, map.width, map.height) : null;
+	function placesUI() {
+		const list = catalog.placeList(), on = catalog.state.places;
+		dd.textContent = (on.size ? [...on].map(label).slice(0, 2).join(', ') + (on.size > 2 ? ` +${on.size - 2}` : '') : t('allPlaces')) + '  ▾';
+		ddl.textContent = '';
+		const all = document.createElement('button'); all.setAttribute('aria-checked', String(!on.size)); all.innerHTML = `<i></i>${t('allPlaces')}`; all.onclick = () => catalog.clearPlaces(); ddl.appendChild(all);
+		for (const { place, count } of list) {
+			const b = document.createElement('button'); b.setAttribute('aria-checked', String(on.has(place)));
+			b.innerHTML = `<i></i>${label(place)}<small>${count}</small>`; b.onclick = () => catalog.togglePlace(place); ddl.appendChild(b);
 		}
+		if (view) placed = drawPlaceMap(map, view, list.map(p => ({ ...p, on: on.has(p.place) })), { label: p => label(p.place) });
 	}
+	dd.onclick = e => { e.stopPropagation(); ddl.hidden = !ddl.hidden; dd.setAttribute('aria-expanded', String(!ddl.hidden)); };
+	document.addEventListener('click', e => { if (!ddl.hidden && !ddl.contains(e.target)) { ddl.hidden = true; dd.setAttribute('aria-expanded', 'false'); } });
+	map.onclick = e => {
+		const r = map.getBoundingClientRect(), p = pinAt(placed, (e.clientX - r.left) * map.width / r.width, (e.clientY - r.top) * map.height / r.height, 10);
+		if (p) catalog.togglePlace(p.place);
+	};
+	loadMap().then(placesUI).catch(() => {});
 	function cards() {
 		const list = catalog.list(), nodes = [];
 		for (const p of list) {
@@ -73,7 +88,7 @@ export function createBrowse2D({ catalog, onPick, current }) {
 		const s = catalog.state; $('b-from').textContent = s.from; $('b-to').textContent = s.to;
 		$('b-h1').style.left = pct(s.from) + '%'; $('b-h2').style.left = pct(s.to) + '%'; $('b-sel').style.left = pct(s.from) + '%'; $('b-sel').style.right = (100 - pct(s.to)) + '%';
 		[...$('b-hist').children].forEach((b, i) => b.classList.toggle('in', catalog.lo + i >= s.from && catalog.lo + i <= s.to));
-		$('b-reset').hidden = !catalog.filtered; chips(); cards();
+		$('b-reset').hidden = !catalog.filtered; placesUI(); cards();
 	}
 	$('b-reset').onclick = () => catalog.reset(); $('b-close').onclick = close;
 	catalog.onChange(sync); onLang(() => { text(); sync(); });
