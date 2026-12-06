@@ -59,8 +59,7 @@ function printedPattern() {
 	const tx = new THREE.CanvasTexture(c); tx.colorSpace = THREE.SRGBColorSpace; tx.wrapS = tx.wrapT = THREE.RepeatWrapping; tx.anisotropy = 4;
 	return tx;
 }
-function makeArt() {
-	const c = document.createElement('canvas'); c.width = c.height = 1024;
+function drawArt(c) {
 	const g = c.getContext('2d'), k = 1024 / BOX.lidW;
 	paintField(g, 1024, 1024, 118);
 	const half = ART.photo / 2 + ART.frame;                      // the thin light line round the photo
@@ -69,30 +68,34 @@ function makeArt() {
 	// the maker's name, up the left margin like a box's spine lettering
 	const mid = (BOX.lidW / 2 - half) / 2 * k;
 	g.save(); g.translate(mid, (BOX.lidW / 2 + ART.photoY) * k); g.rotate(-Math.PI / 2);
-	g.fillStyle = 'rgba(244,239,230,.92)'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.font = `700 ${Math.round(mid * 0.62)}px system-ui, sans-serif`;
-	if ('letterSpacing' in g) g.letterSpacing = `${Math.round(mid * 0.12)}px`;
-	g.fillText(BRAND.toUpperCase(), 0, 0); g.restore();
-	const tx = new THREE.CanvasTexture(c); tx.colorSpace = THREE.SRGBColorSpace; tx.anisotropy = 4;
-	return { tex: tx };
+	g.fillStyle = 'rgba(244,239,230,.94)'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.font = `700 ${Math.round(mid * 0.84)}px ${FAMILY}, system-ui, sans-serif`;
+	g.fillText(BRAND, 0, 0); g.restore();
+	return c;
 }
 
-function brandWall() {
-	const c = document.createElement('canvas'); c.width = 1024; c.height = Math.round(1024 * (BOX.lidH * 0.5) / 0.15);
+function drawWall(c) {
 	const g = c.getContext('2d'), h = c.height;
 	g.fillStyle = 'rgba(244,239,230,.94)'; g.textBaseline = 'middle'; g.textAlign = 'left';
-	const text = BRAND.toUpperCase(); let fs = h * 0.46, w, icon, gap;
+	g.clearRect(0, 0, c.width, h); const text = BRAND; let fs = h * 0.6, w, icon, gap;
 	for (;;) {     // as large as fits, text and icon in the width with a margin
-		g.font = `700 ${Math.round(fs)}px system-ui, sans-serif`;
-		if ('letterSpacing' in g) g.letterSpacing = `${Math.round(fs * 0.1)}px`;
+		g.font = `700 ${Math.round(fs)}px ${FAMILY}, system-ui, sans-serif`;
 		w = g.measureText(text).width; icon = fs * 1.3; gap = fs * 0.6;
 		if (w + gap + icon <= 1024 * 0.92) break; fs *= 0.95;
 	}
 	const x = (1024 - (w + gap + icon)) / 2;
 	g.fillText(text, x, h * 0.52);
 	drawPiece(g, x + w + gap + icon / 2, h * 0.52, icon, '#ffcf5a');
-	const tx = new THREE.CanvasTexture(c); tx.colorSpace = THREE.SRGBColorSpace; tx.anisotropy = 4;
-	return tx;
 }
+// the box's lettering: a humanist sans like a real puzzle box's (Carlito Bold, OFL, subset — brand.woff; brand-OFL.txt)
+const FAMILY = 'AWPBrand';
+let brandFont = null;
+const loadBrandFont = () => brandFont ||= new FontFace(FAMILY, `url(${new URL('brand.woff' + new URL(import.meta.url).search, import.meta.url)})`, { weight: '700' })
+	.load().then(f => { document.fonts.add(f); return f; });
+const canvasTex = (w, h, draw) => {
+	const c = document.createElement('canvas'); c.width = w; c.height = h; draw(c);
+	const tx = new THREE.CanvasTexture(c); tx.colorSpace = THREE.SRGBColorSpace; tx.anisotropy = 4; tx.userData.draw = () => { draw(c); tx.needsUpdate = true; };
+	return tx;
+};
 
 export class Box {
 	constructor({ root, board, photo }) {
@@ -105,12 +108,13 @@ export class Box {
 		this.lidObj = new THREE.Group(); tray(BOX.lidW, BOX.lidH, BOX.wall, this.mats.lid, this.lidObj);
 		// the lid's top, like a puzzle box: a printed teal field, the photo in a thin frame, a header band above
 		// (the piece count with the jigsaw-piece icon, the START button) and a caption band below (language, sound)
-		this.art = makeArt();
+		this.art = { tex: canvasTex(1024, 1024, drawArt) };
 		const flat = (geo, mat, y, z = 0) => { const m = new THREE.Mesh(geo, mat); m.rotation.x = Math.PI / 2; m.position.set(0, y, z); m.receiveShadow = true; this.lidObj.add(m); return m; };
 		flat(new THREE.PlaneGeometry(BOX.lidW, BOX.lidW), new THREE.MeshStandardMaterial({ map: this.art.tex, roughness: 0.7, metalness: 0 }), -0.00015);
 		flat(new THREE.PlaneGeometry(ART.photo, ART.photo), this.mats.photo, -0.0003, -ART.photoY);
 		// the maker's name large on the lid's front wall (the side the player looks at), with the piece icon
-		this.wallTex = brandWall();
+		this.wallTex = canvasTex(1024, Math.round(1024 * (BOX.lidH * 0.5) / 0.15), drawWall);
+		loadBrandFont().then(() => { if (!this.gone) { this.art.tex.userData.draw(); this.wallTex.userData.draw(); } }).catch(() => {});   // printed again once the font is there
 		const wall = new THREE.Mesh(new THREE.PlaneGeometry(0.15, BOX.lidH * 0.5), new THREE.MeshStandardMaterial({ map: this.wallTex, transparent: true, roughness: 0.8, metalness: 0 }));
 		wall.rotation.x = Math.PI; wall.position.set(0, BOX.lidH / 2, -BOX.lidW / 2 - 0.0003); this.lidObj.add(wall); this.wall = wall;
 		root.add(this.bodyObj, this.lidObj);
@@ -331,7 +335,7 @@ export class Box {
 	// the box lets go of its pieces without pouring (a new game, the end of a session)
 	unpack() { for (const g of this.queue) g.boxed = false; this.queue = []; this.local.clear(); this.full = false; }
 	dispose() {
-		this.panels.forEach(p => p.dispose()); this.panels = [];
+		this.gone = true; this.panels.forEach(p => p.dispose()); this.panels = [];
 		this.unpack();
 		this.root.remove(this.bodyObj, this.lidObj);
 		this.bodyObj.traverse(o => o.geometry && o.geometry.dispose()); this.lidObj.traverse(o => o.geometry && o.geometry.dispose());
