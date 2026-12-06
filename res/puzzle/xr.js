@@ -50,13 +50,13 @@ export async function startXR({ app, fitCamera, input, onEnd }) {
 	// the box: only on a fresh game (nothing touched, nothing restored); in front of the building area
 	const setupBox = () => {
 		const b = app.board;
-		if (!b || b.touched || app.box) return;
+		if (!b || (b.touched && !b.rained) || app.box) return;
 		const box = new Box({ root, board: b, photo: app.photoTex });
 		box.place(new THREE.Vector3(0, 0, b.size / 2 + 0.16), 0);
-		box.pack();
+		if (b.rained) box.empty(b); else box.pack();
 		if (app.settings) box.addSettings(app.settings);
 		box.onEvent = e => { if (e === 'lid-on' || e === 'lid-off') sound.drop(); if (e === 'empty') sound.snap(); };
-		box.onPourStart = () => { const n = app.settings[0].get(); if (n !== app.board.N) app.startGame(n); };   // pouring it out starts the game with the chosen count
+		box.onPourStart = () => { const n = app.settings[0].get(); if (n !== app.board.N) app.startGame(n, undefined, { boxed: true }); };   // pouring it out starts the game with the chosen count
 		app.box = box;
 	};
 	const apply = ({ x, y, z, yaw }) => {
@@ -111,6 +111,7 @@ export async function startXR({ app, fitCamera, input, onEnd }) {
 		afterNewGame() {
 			if (!calibrated) return;
 			if (!app.box) { setupBox(); return; }
+			if (app.board.rained) { app.box.empty(app.board); app.box.syncSettings(); return; }   // START: the pieces fall from the sky, the box stays empty
 			if (app.board.touched) { app.box.dispose(); app.box = null; return; }
 			const pouring = app.box.body.held && !app.box.lid.attached; app.box.reset(app.board, pouring); app.box.syncSettings();
 		},

@@ -14,6 +14,7 @@ import { loadFont } from 'puzzle/letters';
 import { t, applyDom, onLang } from 'puzzle/i18n';
 import { createSettings, optionText, isButton } from 'puzzle/settings';
 
+const RAIN_H = 0.4;   // START in the headset: the pieces fall from 40 cm above the table
 const $ = id => document.getElementById(id);
 const params = new URLSearchParams(location.search);
 
@@ -47,7 +48,7 @@ function fitCamera(instant = true) {
 addEventListener('resize', () => { if (!renderer.xr.isPresenting) fitCamera(); });
 
 // ---- a game ------------------------------------------------------------------------------------------
-function startGame(n, restore) {
+function startGame(n, restore, opts = {}) {
 	if (app.xr && app.xr.beforeNewGame) app.xr.beforeNewGame();
 	if (app.board) { app.board.dispose(); material.normalMap && material.normalMap.dispose(); material.dispose(); }
 	if (finale) { finale.dispose(); finale = null; }
@@ -57,7 +58,7 @@ function startGame(n, restore) {
 	const board = new Board(root, { N: n, seed, material });
 	app.board = board;
 	table.setFrame(board.size);
-	if (restore) board.restore(restore); else board.scatter();
+	if (restore) board.restore(restore); else board.scatter(renderer.xr.isPresenting && !opts.boxed ? RAIN_H : 0);
 	board.onGrab = () => sound.grab();
 	board.onLand = () => { sound.drop(); persist(); };
 	board.onSnap = () => { sound.snap(); persist(); };

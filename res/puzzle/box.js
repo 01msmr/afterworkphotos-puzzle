@@ -126,6 +126,8 @@ export class Box {
 	syncSettings(animate = true) { this.panels.forEach(p => p.sync(animate)); }
 	refreshSettings() { this.panels.forEach(p => p.refresh()); }
 	// a new game on the same box: the pieces in again, the lid on, upright where the box stands
+	// a game that rains from the sky: the box stays, empty, lid on
+	empty(board) { this.unpack(); this.board = board; this.local.clear(); this.queue = []; this.poured = true; this._sync(); }
 	// keepPose: the box is in a hand, being poured — only the pieces are exchanged (the chosen piece count)
 	reset(board, keepPose = false) {
 		this.unpack(); this.board = board; this.local.clear(); this.queue = [];

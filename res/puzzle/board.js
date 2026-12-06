@@ -64,7 +64,8 @@ export class Board {
 	up(g) { return _v.copy(UP).applyQuaternion(g.quat).y; }  // +1 face up, −1 face down
 
 	// ---- laying out ---------------------------------------------------------------------
-	scatter() {
+	// rainH > 0 (the headset, START pressed): the pieces fall from that height above the table, then land as ever
+	scatter(rainH = 0) {
 		const rnd = mulberry32(this.seed ^ 0x5bd1e995);
 		const hx = this.size / 2 + 0.24, hz = this.size / 2 + 0.18, hole = this.size / 2 + 0.03, minD = 0.021;
 		const placed = [];
@@ -81,8 +82,10 @@ export class Board {
 			if (down) g.quat.multiply(_q.setFromAxisAngle(new THREE.Vector3(1, 0, 0), Math.PI));
 			g.pos.set(x, T / 2 + (placed.length % 7) * 0.00035, z);
 			g.motion = null; g.held = false; g.boxed = false;
+			if (rainH) { g.pos.y = rainH + rnd() * 0.02; g.motion = { type: 'ballistic', v: new THREE.Vector3() }; }
 			this._apply(g);
 		}
+		this.rained = rainH > 0;
 		this.hints = 3; this.time = 0; this.won = false; this.touched = false; this._changed();
 	}
 	// every piece on its home spot (the debug key, and the test of the cut)
