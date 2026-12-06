@@ -7,6 +7,7 @@
 // the lid are "things" for the hands: pos, quat, grab, hold, release.
 import * as THREE from 'three';
 import { T, cardboardNormal } from 'puzzle/piece';
+import { ChoicePanel } from 'puzzle/settings';
 
 export const BOX = { w: 0.18, h: 0.06, wall: 0.004, clear: 0.0015 };
 BOX.lidW = BOX.w + 2 * (BOX.clear + BOX.wall);   // the lid's inner width = the box's outer width + play
@@ -55,7 +56,38 @@ export class Box {
 		this.full = false; this.queue = []; this.total = 0; this.local = new Map(); this.acc = 0; this.vel = new THREE.Vector3(); this._last = null;
 		this.things = [this.body, this.lid];
 		this.onEvent = null;
+		this.panels = [];
 		this.place(new THREE.Vector3(), 0);
+	}
+
+	// the settings, written on the box: the piece count as radio buttons on the front wall (the side the
+	// player looks at, +z) — on the lid's wall while it is on — and all of them on the picture side of the lid,
+	// along its bottom edge
+	addSettings(settings) {
+		const body = new ChoicePanel({ settings: settings.filter(s => s.key === 'size'), width: 0.15, height: 0.046, em: 0.021 });
+		body.group.position.set(0, BOX.h / 2, BOX.w / 2);
+		this.bodyObj.add(body.group);
+		const pic = BOX.lidW - 0.012, lid = new ChoicePanel({ settings, width: 0.168, height: 0.046, em: 0.0105, bg: true });
+		lid.group.rotation.x = Math.PI / 2;                       // flat on the photo: its up is the picture's up, out is the lid's top
+		lid.group.position.set(0, -0.0003, -(pic / 2 - lid.H / 2 - 0.004));
+		this.lidObj.add(lid.group);
+		// the same piece-count radios on the lid's front wall (the lid covers the box's own while it is on)
+		const front = new ChoicePanel({ settings: settings.filter(s => s.key === 'size'), width: 0.15, height: 0.046, em: 0.021 });
+		front.group.rotation.x = Math.PI;                         // the lid is turned over: its wall's outside faces the player, its up is down
+		front.group.position.set(0, BOX.lidH / 2, -BOX.lidW / 2);
+		this.lidObj.add(front.group);
+		body.enabled = () => !this.lid.attached;                  // only reachable with the lid off
+		this.panels = [body, lid, front];
+		this.syncSettings(false);
+	}
+	syncSettings(animate = true) { this.panels.forEach(p => p.sync(animate)); }
+	refreshSettings() { this.panels.forEach(p => p.refresh()); }
+	// a new game on the same box: the pieces in again, the lid on, upright where the box stands
+	reset(board) {
+		this.unpack(); this.board = board; this.local.clear(); this.queue = [];
+		const p = this.body.pos, yaw = Math.atan2(-_v.set(1, 0, 0).applyQuaternion(this.body.quat).z, _v.x);
+		this.body.held = false; this.body.motion = null; this.lid.held = false;
+		this.place(new THREE.Vector3(p.x, 0, p.z), yaw); this.pack();
 	}
 
 	_thing(kind) {
@@ -154,6 +186,7 @@ export class Box {
 
 	// ---- the frame ---------------------------------------------------------------------------------------------
 	update(dt) {
+		this.panels.forEach(p => p.update(dt));
 		for (const t of this.things) {
 			const m = t.motion;
 			if (!m) continue;
@@ -217,6 +250,7 @@ export class Box {
 	// the box lets go of its pieces without pouring (a new game, the end of a session)
 	unpack() { for (const g of this.queue) g.boxed = false; this.queue = []; this.local.clear(); this.full = false; }
 	dispose() {
+		this.panels.forEach(p => p.dispose()); this.panels = [];
 		this.unpack();
 		this.root.remove(this.bodyObj, this.lidObj);
 		this.bodyObj.traverse(o => o.geometry && o.geometry.dispose()); this.lidObj.traverse(o => o.geometry && o.geometry.dispose());

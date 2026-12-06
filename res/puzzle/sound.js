@@ -1,11 +1,13 @@
 // Sounds made on the spot — no files. Without haptics in hand tracking, these are the touch.
-let ctx = null;
+let ctx = null, muted = false;
+try { muted = localStorage.getItem('awp-puzzle-sound') === 'off'; } catch { /* private mode */ }
 const ac = () => {
 	if (!ctx) { const A = window.AudioContext || window.webkitAudioContext; if (!A) return null; ctx = new A(); }
 	if (ctx.state === 'suspended') ctx.resume();
 	return ctx;
 };
 function tone(f, d, { type = 'sine', gain = 0.12, slide = 0, at = 0 } = {}) {
+	if (muted) return;
 	const c = ac(); if (!c) return;
 	const t = c.currentTime + at, o = c.createOscillator(), g = c.createGain();
 	o.type = type; o.frequency.setValueAtTime(f, t);
@@ -14,6 +16,7 @@ function tone(f, d, { type = 'sine', gain = 0.12, slide = 0, at = 0 } = {}) {
 	o.connect(g).connect(c.destination); o.start(t); o.stop(t + d + 0.02);
 }
 function noise(d, { gain = 0.05, f = 3000, at = 0 } = {}) {
+	if (muted) return;
 	const c = ac(); if (!c) return;
 	const n = c.sampleRate * d | 0, b = c.createBuffer(1, n, c.sampleRate), x = b.getChannelData(0);
 	for (let i = 0; i < n; i++) x[i] = (Math.random() * 2 - 1) * (1 - i / n) ** 2;
@@ -23,6 +26,8 @@ function noise(d, { gain = 0.05, f = 3000, at = 0 } = {}) {
 }
 export const sound = {
 	unlock: ac,
+	get muted() { return muted; },
+	setMuted(v) { muted = !!v; try { localStorage.setItem('awp-puzzle-sound', muted ? 'off' : 'on'); } catch { /* private mode */ } },
 	grab() { tone(1500, 0.05, { type: 'triangle', gain: 0.06, slide: -400 }); },
 	drop() { noise(0.06, { gain: 0.05, f: 2200 }); tone(240, 0.06, { gain: 0.05, slide: -80 }); },
 	flip() { noise(0.1, { gain: 0.04, f: 4000 }); tone(520, 0.12, { type: 'triangle', gain: 0.05, slide: 220 }); },

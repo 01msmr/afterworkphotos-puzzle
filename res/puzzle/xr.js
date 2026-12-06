@@ -7,6 +7,7 @@ import { Box } from 'puzzle/box';
 import { createMenu } from 'puzzle/menu';
 import { sound } from 'puzzle/sound';
 import { t } from 'puzzle/i18n';
+import { createPoker } from 'puzzle/settings';
 
 function textPlane(text, w = 0.5) {
 	const c = document.createElement('canvas'); c.width = 1024; c.height = 256;
@@ -34,7 +35,7 @@ export async function startXR({ app, fitCamera, input, onEnd }) {
 	if (ar) { scene.background = null; renderer.setClearAlpha(0); }
 	table.setPassthrough(ar);
 	input.enabled = false;
-	for (const id of ['start', 'hud', 'help', 'done']) document.getElementById(id).hidden = true;
+	for (const id of ['start', 'hud', 'help']) document.getElementById(id).hidden = true;
 
 	const hands = [0, 1].map(i => { const h = renderer.xr.getHand(i); h.addEventListener('connected', e => { h.userData.handedness = e.data.handedness; }); scene.add(h); return h; });
 	const hs = createHands({ hands, getBoard: () => app.board, getBox: () => app.box, root, scene, sound, showJoints: !ar });
@@ -53,6 +54,7 @@ export async function startXR({ app, fitCamera, input, onEnd }) {
 		const box = new Box({ root, board: b, photo: app.photoTex });
 		box.place(new THREE.Vector3(0, 0, b.size / 2 + 0.16), 0);
 		box.pack();
+		if (app.settings) box.addSettings(app.settings);
 		box.onEvent = e => { if (e === 'lid-on' || e === 'lid-off') sound.drop(); if (e === 'empty') sound.snap(); };
 		app.box = box;
 	};
@@ -68,6 +70,7 @@ export async function startXR({ app, fitCamera, input, onEnd }) {
 	let cal = createCalibrator({ hands, handedness: hand, need: 1, done: r => { apply(r); cal = createCalibrator({ hands, handedness: hand, need: 2, done: apply }); } });
 
 	const sizes = [8, 12, 16];
+	const poker = createPoker({ hands, getPanels: () => (app.box ? app.box.panels : []), onChoose: () => app.box && app.box.syncSettings() });
 	const menu = createMenu({
 		scene, hands, handedness: hand, sound,
 		getCamera: () => renderer.xr.getCamera(),
@@ -99,11 +102,17 @@ export async function startXR({ app, fitCamera, input, onEnd }) {
 				const flat = hands.map(hd => hd.joints && hd.joints['middle-finger-metacarpal']).filter(Boolean)[0];
 				if (flat) ring.position.copy(flat.position);
 			}
-			if (calibrated) { hs.update(dt); if (app.box) app.box.update(dt); menu.update(dt); }
+			if (calibrated) { hs.update(dt); if (app.box) app.box.update(dt); poker.update(dt); menu.update(dt); }
 		},
-		// a new game replaces the board: the old box goes with it, a fresh one comes
-		beforeNewGame() { if (app.box) { app.box.dispose(); app.box = null; } },
-		afterNewGame() { if (calibrated) setupBox(); },
+		// a new game replaces the board: the box stays where it is, filled again — its piece-count
+		// buttons then show the new choice (a restored game has no box)
+		beforeNewGame() {},
+		afterNewGame() {
+			if (!calibrated) return;
+			if (!app.box) { setupBox(); return; }
+			if (app.board.touched) { app.box.dispose(); app.box = null; return; }
+			app.box.reset(app.board); app.box.syncSettings();
+		},
 		end() { session.end(); },
 		hands: hs,
 	};

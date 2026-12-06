@@ -9,9 +9,10 @@ import { pieceMaterial } from 'puzzle/piece';
 import { createInput2D } from 'puzzle/input2d';
 import { loadGame, saveSoon, clearGame, saveBest } from 'puzzle/save';
 import { sound } from 'puzzle/sound';
-import { winWave, headlines, timeText, bestRows, infoCard, createFinale } from 'puzzle/win';
+import { winWave, headlines, createFinale } from 'puzzle/win';
 import { loadFont } from 'puzzle/letters';
-import { t, applyDom, toggleLang, onLang } from 'puzzle/i18n';
+import { t, applyDom, onLang } from 'puzzle/i18n';
+import { createSettings, optionText } from 'puzzle/settings';
 
 const $ = id => document.getElementById(id);
 const params = new URLSearchParams(location.search);
@@ -22,20 +23,19 @@ const table = createTable(root);
 const app = { stage, table, board: null, photo: null, xr: null, debug: params.has('debug') };
 window.puzzle = app; // the bench and the console reach in here
 
-let xrOn = false, suggestedN = 0, finale = null, photoTex = null, iconTex = null, iconBitmap = null, bitmap = null, material = null, input = null, saved = null, N = 12, card = null;
+let xrOn = false, suggestedN = 0, finale = null, photoTex = null, iconTex = null, iconBitmap = null, bitmap = null, material = null, input = null, saved = null, N = 12;
 const maxAniso = Math.min(8, renderer.capabilities.getMaxAnisotropy());
 
 // ---- the 2D camera: straight down, the picture's top at the screen's top ---------------------
-// Solved: the camera makes room — the finished picture with its letters above the card below, never behind it.
+// Solved: the camera makes room for the finished picture with its letters above and its summary below.
 let camGoal = null;
 function fitCamera(instant = true) {
 	const b = app.board, size = b ? b.size : 0.6, tn = Math.tan(THREE.MathUtils.degToRad(camera.fov / 2));
 	let h, z0 = 0;
 	if (b && b.won && !renderer.xr.isPresenting) {
-		const f = Math.min(0.5, ($('done').offsetHeight + 40) / innerHeight);     // the share of the screen the card takes
-		const top = Math.max(0.9, (finale && finale.topExtent) || 0) * size, bot = 0.72 * size;
-		const H = Math.max((top + bot) / (1 - f - 0.05), 1.3 * size / camera.aspect);
-		h = H / (2 * tn); z0 = H / 2 - top - 0.03 * H;
+		const top = Math.max(0.9, (finale && finale.topExtent) || 0) * size, bot = ((finale && finale.bottomExtent) || 0.72) * size;
+		const H = Math.max((top + bot) / 0.9, 1.45 * size / camera.aspect);      // the whole frame with a little air
+		h = H / (2 * tn); z0 = (bot - top) / 2;
 	} else {
 		const hx = size / 2 + 0.3, hz = size / 2 + 0.23;
 		h = Math.max(hz / tn, hx / (tn * camera.aspect));
@@ -50,7 +50,6 @@ addEventListener('resize', () => { if (!renderer.xr.isPresenting) fitCamera(); }
 function startGame(n, restore) {
 	if (app.xr && app.xr.beforeNewGame) app.xr.beforeNewGame();
 	if (app.board) { app.board.dispose(); material.normalMap && material.normalMap.dispose(); material.dispose(); }
-	if (card) { root.remove(card); card = null; }
 	if (finale) { finale.dispose(); finale = null; }
 	N = n;
 	material = pieceMaterial({ photo: photoTex, icon: iconTex, size: n * S });
@@ -67,7 +66,6 @@ function startGame(n, restore) {
 	fitCamera();
 	$('start').classList.add('gone'); setTimeout(() => ($('start').hidden = true), 500);
 	if (!renderer.xr.isPresenting) { $('hud').hidden = false; $('help').hidden = false; }
-	$('done').classList.remove('on');
 	input.enabled = !renderer.xr.isPresenting;
 	if (app.xr && app.xr.afterNewGame) app.xr.afterNewGame();
 	persist();
@@ -76,18 +74,6 @@ function startGame(n, restore) {
 const persist = () => { const b = app.board; if (b && !b.won && !(app.box && app.box.full)) saveSoon(app.photo.id, () => b.toSave()); };
 
 let lastWin = null;
-function renderDone() {
-	if (!lastWin) return;
-	const { sec, N, best, record, taken } = lastWin;
-	$('d-time').textContent = timeText(sec);
-	$('done').classList.toggle('record', record);
-	$('d-meta').textContent = dateText(taken);
-	$('d-best').replaceChildren(...bestRows(best, N).map(r => {
-		const d = document.createElement('div'), b = document.createElement('b');
-		d.className = r.mine ? 'mine' : ''; b.textContent = r.text; d.append(b, `${r.pieces} ${t('pieces')}`);
-		return d;
-	}));
-}
 async function won(from) {
 	const b = app.board, N = b.N, sec = b.time, photo = app.photo;
 	sound.win(); winWave(b, from);
@@ -96,20 +82,10 @@ async function won(from) {
 	const { best, record } = await saveBest(photo.id, N, sec);
 	if (app.board !== b) return;                            // a new game started meanwhile
 	if (record) setTimeout(() => sound.win(), 700);
-	const hl = headlines(photo);
-	lastWin = { sec, N, best, record, taken: photo.taken };
-	renderDone();
-	setTimeout(() => $('done').classList.add('on'), 900);
+	lastWin = () => ({ time: sec, N, best, record, date: dateText(photo.taken) });
 	const xr = renderer.xr.isPresenting;
-	finale = createFinale({ board: b, root, photoTex, from, getCamera: xr ? () => renderer.xr.getCamera() : null, texts: hl, record });
+	finale = createFinale({ board: b, root, photoTex, from, getCamera: xr ? () => renderer.xr.getCamera() : null, texts: headlines(photo), record, summary: lastWin() });
 	fitCamera(false);
-	finale.onDone = F => {
-		if (!xr || !F.target) return;
-		card = infoCard({ time: sec, N, best, record, date: dateText(photo.taken) });
-		card.position.copy(F.target.pos); card.position.y -= F.target.scale * b.size / 2 + (record ? 0.3 : 0.13);
-		const eye = new THREE.Vector3(); renderer.xr.getCamera().getWorldPosition(eye); card.lookAt(root.worldToLocal(eye));
-		root.add(card);
-	};
 }
 
 let lastHud = 0;
@@ -167,7 +143,6 @@ function select(n) {
 
 $('hint').onclick = () => hint();
 $('again').onclick = () => startGame(app.board.N);
-$('d-again').onclick = () => startGame(app.board.N);
 $('menu').onclick = async () => { saved = await loadGame(app.photo.id); $('resume').hidden = !saved; $('start').hidden = false; requestAnimationFrame(() => $('start').classList.remove('gone')); };
 function hint() { if (app.board && app.board.hint()) sound.hint(); hud(true); }
 
@@ -192,13 +167,31 @@ async function offerXR() {
 	};
 }
 
-// ---- language ----------------------------------------------------------------------------------------------------
-applyDom();
-document.querySelectorAll('.lang').forEach(b => (b.onclick = toggleLang));
+// ---- settings -----------------------------------------------------------------------------------------------------
+// one list (settings.js): on the box and the lid in the headset, here in the start card
+app.settings = createSettings({ getSize: () => (app.board ? app.board.N : N), setSize: n => startGame(n) });
+function renderSettingsDom() {
+	const box = $('settings'); box.textContent = '';
+	for (const s of app.settings.filter(s => s.key !== 'size')) {
+		const row = document.createElement('div'), seg = document.createElement('div'), lab = document.createElement('span');
+		row.className = 'setrow'; seg.className = 'seg'; seg.setAttribute('role', 'radiogroup'); lab.textContent = t(s.label);
+		for (const o of s.options) {
+			const bt = document.createElement('button');
+			bt.setAttribute('role', 'radio'); bt.setAttribute('aria-checked', String(s.get() === o.v)); bt.textContent = optionText(o);
+			bt.onclick = () => { s.set(o.v); renderSettingsDom(); if (app.box) app.box.refreshSettings(); };
+			seg.appendChild(bt);
+		}
+		row.append(lab, seg); box.appendChild(row);
+	}
+}
+applyDom(); renderSettingsDom();
 onLang(() => {
 	if (suggestedN) renderSizes();
+	renderSettingsDom();
 	$('xr').textContent = t(xrOn ? 'xrEnd' : 'xrStart');
-	renderDone(); hud(true);
+	if (finale && lastWin) finale.setSummary(lastWin());
+	if (app.box) app.box.refreshSettings();
+	hud(true);
 });
 
 // ---- boot ---------------------------------------------------------------------------------------------------------------
