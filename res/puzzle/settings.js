@@ -160,13 +160,17 @@ export function createPoker({ hands, getPanels, onChoose }) {
 	};
 }
 
-// the jigsaw-piece icon of a puzzle box: a square with a knob out on the top and right, a notch in on the left and bottom
+// the jigsaw-piece icon of a puzzle box: a square with a round-headed knob out on the top and right, a notch in on the bottom and left
 export function drawPiece(g, cx, cy, size, color) {
-	const h = size / 2, r = size * 0.19;
+	const L = size * 0.74, x0 = cx - L / 2 - L * 0.1, y0 = cy - L / 2 + L * 0.1, x1 = x0 + L, y1 = y0 + L;
+	// an edge from (ax, ay) to (bx, by); (ox, oy) points outwards; k = +1 a knob, -1 a notch
+	const edge = (ax, ay, bx, by, ox, oy, k) => {
+		const P = (u, v) => [ax + (bx - ax) * u + ox * L * v * k, ay + (by - ay) * u + oy * L * v * k];
+		const C = (u1, v1, u2, v2, u3, v3) => g.bezierCurveTo(...P(u1, v1), ...P(u2, v2), ...P(u3, v3));
+		g.lineTo(...P(0.4, 0)); C(0.4, 0.07, 0.31, 0.11, 0.31, 0.2); C(0.31, 0.33, 0.69, 0.33, 0.69, 0.2); C(0.69, 0.11, 0.6, 0.07, 0.6, 0); g.lineTo(bx, by);
+	};
 	g.save(); g.fillStyle = color;
-	g.fillRect(cx - h, cy - h, size, size);
-	g.beginPath(); g.arc(cx, cy - h - r * 0.55, r, 0, Math.PI * 2); g.arc(cx + h + r * 0.55, cy, r, 0, Math.PI * 2); g.fill();
-	g.globalCompositeOperation = 'destination-out';
-	g.beginPath(); g.arc(cx - h, cy, r, 0, Math.PI * 2); g.arc(cx, cy + h, r, 0, Math.PI * 2); g.fill();
-	g.restore();
+	g.beginPath(); g.moveTo(x0, y0);
+	edge(x0, y0, x1, y0, 0, -1, 1); edge(x1, y0, x1, y1, 1, 0, 1); edge(x1, y1, x0, y1, 0, 1, -1); edge(x0, y1, x0, y0, -1, 0, -1);
+	g.closePath(); g.fill(); g.restore();
 }

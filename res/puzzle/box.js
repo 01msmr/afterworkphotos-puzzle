@@ -40,6 +40,7 @@ function tray(w, h, wall, mat, parent) {
 }
 
 // ---- the printing: all in plane units of the lid's top (x right, y up the picture), metres
+export const BRAND = 'Afterwork Puzzles';
 const ART = { photo: 0.134, photoY: 0.0065, frame: 0.0035 };   // the photo's side, its centre's offset below the middle (y = -photoY), the gap to the thin frame line
 // a quatrefoil pattern like the border of a puzzle box, faint on teal
 function paintField(g, W, H, step) {
@@ -65,8 +66,32 @@ function makeArt() {
 	const half = ART.photo / 2 + ART.frame;                      // the thin light line round the photo
 	g.strokeStyle = 'rgba(255,255,255,.6)'; g.lineWidth = 2.5;
 	g.strokeRect((BOX.lidW / 2 - half) * k, (BOX.lidW / 2 + ART.photoY - half) * k, 2 * half * k, 2 * half * k);
+	// the maker's name, up the left margin like a box's spine lettering
+	const mid = (BOX.lidW / 2 - half) / 2 * k;
+	g.save(); g.translate(mid, (BOX.lidW / 2 + ART.photoY) * k); g.rotate(-Math.PI / 2);
+	g.fillStyle = 'rgba(244,239,230,.92)'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.font = `700 ${Math.round(mid * 0.62)}px system-ui, sans-serif`;
+	if ('letterSpacing' in g) g.letterSpacing = `${Math.round(mid * 0.12)}px`;
+	g.fillText(BRAND.toUpperCase(), 0, 0); g.restore();
 	const tx = new THREE.CanvasTexture(c); tx.colorSpace = THREE.SRGBColorSpace; tx.anisotropy = 4;
 	return { tex: tx };
+}
+
+function brandWall() {
+	const c = document.createElement('canvas'); c.width = 1024; c.height = Math.round(1024 * (BOX.lidH * 0.5) / 0.15);
+	const g = c.getContext('2d'), h = c.height;
+	g.fillStyle = 'rgba(244,239,230,.94)'; g.textBaseline = 'middle'; g.textAlign = 'left';
+	const text = BRAND.toUpperCase(); let fs = h * 0.46, w, icon, gap;
+	for (;;) {     // as large as fits, text and icon in the width with a margin
+		g.font = `700 ${Math.round(fs)}px system-ui, sans-serif`;
+		if ('letterSpacing' in g) g.letterSpacing = `${Math.round(fs * 0.1)}px`;
+		w = g.measureText(text).width; icon = fs * 1.3; gap = fs * 0.6;
+		if (w + gap + icon <= 1024 * 0.92) break; fs *= 0.95;
+	}
+	const x = (1024 - (w + gap + icon)) / 2;
+	g.fillText(text, x, h * 0.52);
+	drawPiece(g, x + w + gap + icon / 2, h * 0.52, icon, '#ffcf5a');
+	const tx = new THREE.CanvasTexture(c); tx.colorSpace = THREE.SRGBColorSpace; tx.anisotropy = 4;
+	return tx;
 }
 
 export class Box {
@@ -84,6 +109,10 @@ export class Box {
 		const flat = (geo, mat, y, z = 0) => { const m = new THREE.Mesh(geo, mat); m.rotation.x = Math.PI / 2; m.position.set(0, y, z); m.receiveShadow = true; this.lidObj.add(m); return m; };
 		flat(new THREE.PlaneGeometry(BOX.lidW, BOX.lidW), new THREE.MeshStandardMaterial({ map: this.art.tex, roughness: 0.7, metalness: 0 }), -0.00015);
 		flat(new THREE.PlaneGeometry(ART.photo, ART.photo), this.mats.photo, -0.0003, -ART.photoY);
+		// the maker's name large on the lid's front wall (the side the player looks at), with the piece icon
+		this.wallTex = brandWall();
+		const wall = new THREE.Mesh(new THREE.PlaneGeometry(0.15, BOX.lidH * 0.5), new THREE.MeshStandardMaterial({ map: this.wallTex, transparent: true, roughness: 0.8, metalness: 0 }));
+		wall.rotation.x = Math.PI; wall.position.set(0, BOX.lidH / 2, -BOX.lidW / 2 - 0.0003); this.lidObj.add(wall); this.wall = wall;
 		root.add(this.bodyObj, this.lidObj);
 
 		this.body = this._thing('body'); this.lid = this._thing('lid'); this.lid.attached = true;
@@ -306,6 +335,6 @@ export class Box {
 		this.unpack();
 		this.root.remove(this.bodyObj, this.lidObj);
 		this.bodyObj.traverse(o => o.geometry && o.geometry.dispose()); this.lidObj.traverse(o => o.geometry && o.geometry.dispose());
-		this.mats.body.dispose(); this.mats.lid.map.dispose(); this.mats.lid.dispose(); this.mats.photo.dispose(); this.art.tex.dispose(); this.disc.traverse(o => o.isMesh && o.material.dispose());
+		this.mats.body.dispose(); this.mats.lid.map.dispose(); this.mats.lid.dispose(); this.mats.photo.dispose(); this.art.tex.dispose(); this.wallTex.dispose(); this.wall.material.dispose(); this.wall.geometry.dispose(); this.disc.traverse(o => o.isMesh && o.material.dispose());
 	}
 }
