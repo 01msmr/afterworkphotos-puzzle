@@ -66,7 +66,7 @@ export function palmFrame(h, handedness = 'right', pos = new THREE.Vector3(), qu
 }
 
 // ---- the interaction -------------------------------------------------------------------------------------------------
-export function createHands({ hands, getBoard, root, scene, sound, handedness = h => h.userData && h.userData.handedness || 'right', showJoints = false }) {
+export function createHands({ hands, getBoard, getBox = () => null, root, scene, sound, handedness = h => h.userData && h.userData.handedness || 'right', showJoints = false }) {
 	const st = hands.map(() => ({
 		pinching: false, empty: false, grab: null, lost: 0, pf: new PoseFilter(),
 		touching: false, lastPiece: null, lastT: -9, P: new THREE.Vector3(), Q: new THREE.Quaternion(), valid: false,
@@ -87,19 +87,25 @@ export function createHands({ hands, getBoard, root, scene, sound, handedness = 
 
 	function startPinch(i, h, s) {
 		const board = getBoard();
-		const near = board.nearest(toLocal(s.P), GRAB_R);
-		if (!near) { s.empty = true; return; }
-		const g = near.piece.group;
-		board.grab(g);
-		// offset = inverse(hand) × group, so the group stays exactly where it is in the hand
+		const pt = toLocal(s.P), box = getBox();
+		const np = board.nearest(pt, GRAB_R), nb = box ? box.nearest(pt, GRAB_R) : null;
+		if (!np && !nb) { s.empty = true; return; }
+		let thing;
+		if (nb && (!np || nb.dist < np.dist)) { thing = nb.thing; thing.grab(); }          // the box or its lid
+		else {
+			const g = np.piece.group;
+			board.grab(g);
+			thing = { pos: g.pos, quat: g.quat, hold: (p, q) => board.hold(g, p, q), release: () => board.release(g) };
+		}
+		// offset = inverse(hand) × thing, so it stays exactly where it is in the hand
 		Hm.compose(s.P, s.Q, one);
-		Gm.compose(g.pos, g.quat, one).premultiply(root.matrixWorld);
-		s.grab = { g, offset: Hm.clone().invert().multiply(Gm) };
+		Gm.compose(thing.pos, thing.quat, one).premultiply(root.matrixWorld);
+		s.grab = { thing, offset: Hm.clone().invert().multiply(Gm) };
 		s.pf.reset();
 		s.lost = 0;
 	}
 	function endPinch(s) {
-		if (s.grab) { getBoard().release(s.grab.g); s.grab = null; }
+		if (s.grab) { s.grab.thing.release(); s.grab = null; }
 		s.empty = false;
 	}
 
@@ -148,7 +154,7 @@ export function createHands({ hands, getBoard, root, scene, sound, handedness = 
 				Gm.multiplyMatrices(Hm, s.grab.offset).premultiply(rootInv);
 				const pos = new THREE.Vector3(), quat = new THREE.Quaternion();
 				Gm.decompose(pos, quat, tmp);
-				board.hold(s.grab.g, pos, quat);
+				s.grab.thing.hold(pos, quat);
 			} else if (!s.pinching) {
 				const near = board.nearest(toLocal(s.P), GRAB_R);
 				if (near && !hover) hover = near.piece;

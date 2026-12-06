@@ -1,6 +1,6 @@
 # How it works
 
-Status: phases 0–4 of `PLAN.md` are built and pass the bench; the hand code has only been driven with made-up joints, **never on a Quest**. Phases 5–7 (box, menu, win animation, polish) are open; `win.js` only does the light wave and the title.
+Status: phases 0–5 of `PLAN.md` are built and pass the bench; the hand code has only been driven with made-up joints, **never on a Quest**. Phases 6–7 (win animation, polish) are open; `win.js` only does the light wave and the title.
 
 ## Decisions that differ from the first plan (2026-12-05)
 
@@ -8,7 +8,8 @@ Status: phases 0–4 of `PLAN.md` are built and pass the bench; the hand code ha
 |---|---|---|
 | 7 / 10 / 14 → 49 / 100 / 196 pieces | **8 / 12 / 16 → 64 / 144 / 256** | Uli's choice. Pieces are a fixed **2.5 cm** (`S`, `board.js`) → 20 / 30 / 40 cm. |
 | snap 8 mm / 6° | **4 mm / 3°** | Uli's choice (`SNAP_MM`, `SNAP_DEG`). |
-| — | all pieces start face up | Uli's choice (`FLIPPED_SHARE = 0`); flipping (double tap, right click) stays. |
+| — | all pieces start face up | Uli's choice (`FLIPPED_SHARE = 0`, and `BOX_BACK_SHARE = 0` for what pours from the box — the plan said half face down); flipping (double tap, right click) stays. |
+| grab radius 2 cm | **1 cm** | Uli's choice (`GRAB_R`). |
 | One-Euro `beta 0.5` | **`beta 8`** | In metres, 0.5 raises the cutoff by 0.25 Hz at 0.5 m/s — a fast hand would lag. Starting value, tune in the headset (`FILTER`, `hands.js`). |
 
 ## Files (`res/puzzle/`)
@@ -36,6 +37,14 @@ Status: phases 0–4 of `PLAN.md` are built and pass the bench; the hand code ha
 - **Tablecloth:** both hands pinching into empty space → the root follows their midpoint and turns about the vertical with the line between them.
 - Feedback without haptics: hover glow, a dot at each pinch point (white → amber → green when holding), grab/drop/snap sounds. In a virtual room (no real hands) the joints are drawn as spheres.
 
+## The box, the menu, the hints (phase 5)
+
+- **`box.js`** (headset only; in 2D the pieces are scattered straight away). 18 × 18 × 6 cm tray of cardboard (five meshes) and a lid showing the photo — the picture to puzzle by. Built in `xr.js` after the first calibration, **only on a fresh game** (`board.touched` false: nothing grabbed, nothing restored), 16 cm in front of the building area. `pack()` lays the pieces in layers inside (`group.boxed = true`: not pickable, not snappable, not hinted, not counted as something to land on); they ride with the box. Saving is suspended while the box is full (`persist` in `main.js`) — a half-unpacked box has no state worth keeping.
+  - Box and lid are *things* for the hands (`pos, quat, grab, hold, release`), picked by the same pinch as a piece: whichever is nearest within 1 cm. Both are kept out of the table. **Lid:** grab it and it is off; let go within 3.5 cm sideways of the open top, roughly level, and it eases back on (0.12 s); elsewhere it falls and lies on the table or on the box's rim, picture up, and stays a graspable template. **Box:** released, it falls and rights itself.
+  - **Pouring:** box held, lid off, tilted past **100°** → 45 pieces a second leave from the lowest top edge, with the box's own velocity plus 0.25–0.85 m/s outwards and a random yaw/tilt; `board.spill` = ballistic (g = 9.81, no air), they land and settle like dropped pieces. Only what lies still counts for stacking; a piece that would land on a heap higher than four pieces hops off (up to six times) so a pour makes a scatter, not a tower. After the last piece `board.touched` is true.
+- **`menu.js`**: palm up (normal·up > 0.8, not pinching) for 0.5 s → a panel floats 13 cm over the palm, upright, facing the eyes; palm away 0.4 s → gone. The **other** hand's index finger presses: within 3.5 cm in front it hovers; through 4 mm of the surface it presses, once (it has to retreat past 1.5 cm to press again; 0.5 s cooldown). Entries: *Hinweis · n* (greyed when none left, won, or the box is still full), *Neu mischen* (new seed, same size), *Größe · n* (cycles 64 → 144 → 256 and starts that game), *Beenden*. A new game from the menu throws the old box away and brings a new one. Labels are drawn on one canvas, redrawn only when they change.
+- **Hints** (`board.hint`, built in phase 2): three a game; a loose piece next to the biggest group and its place pulse for 3 s.
+
 ## Calibration (`table.js`, `xr.js`)
 
 Palm down (normal·up < −0.8), every one of the 25 joints within **1 cm** in height, the palm still (≤ 1.2 cm drift) for **1 s** → table height = mean joint height − mean joint radius; the board's origin goes to the palm, its −z (the picture's top) to the fingers' direction. A ring around the hand shows progress. The board stays hidden until then. Afterwards, **both** hands flat for a second lay the table again. Palm normal sign depends on handedness (see below).
@@ -51,10 +60,11 @@ Palm down (normal·up < −0.8), every one of the 25 joints within **1 cm** in h
 3. Filter feel (`FILTER`): lag when moving fast vs. jitter when holding still.
 4. Cost of 256 meshes + a 2048 shadow map on the Quest (draw calls ≈ 2 × pieces); if too heavy: shadow map 1024, or no shadows from pieces on pieces.
 5. Does three's `renderer.xr.getHand()` deliver `joints` in world space with the hands at scene level (assumed).
+6. The box and the menu by hand: is 100° the right tip for the pour, is 45 pieces a second the right stream, does the menu follow the palm calmly (its lerp rate 14/s), is a 4 mm press depth reachable — and does a finger resting on the panel's plane press by accident.
 
 ## The bench (`tests/puzzle.html`)
 
-Boot, modules served with `?v=`, data picking, cut (area, shared edges, determinism), piece geometry, all-home = won, snap tolerances (7/9 mm, 5/7°, face down never), chained snapping, held vs landed, dropping (flat, slow fall, stacking, table clamp), flip, scatter, hints, save round-trip, size suggestion for three reference photos, hands (pinch hysteresis, grab offset, empty pinch, nearest/topmost, double tap, lost tracking, tablecloth, One-Euro, palm normal), calibration (flat / bent / palm up / moving / two hands). Add a line with every behaviour change.
+Boot, modules served with `?v=`, data picking, cut (area, shared edges, determinism), piece geometry, all-home = won, snap tolerances (7/9 mm, 5/7°, face down never), chained snapping, held vs landed, dropping (flat, slow fall, stacking, table clamp), flip, scatter, hints, save round-trip, size suggestion for three reference photos, hands (pinch hysteresis, grab offset, empty pinch, nearest/topmost, double tap, lost tracking, tablecloth, One-Euro, palm normal), calibration (flat / bent / palm up / moving / two hands), the box (packed, carried, lid off/on, pour thresholds, lid on pours nothing, righting, spilled pieces stack, which thing a pinch takes), the menu (opens/closes, never from a pinch or palm-down, press once, beside/behind). Add a line with every behaviour change.
 
 ## Size suggestion
 

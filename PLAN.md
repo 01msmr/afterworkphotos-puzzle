@@ -135,7 +135,7 @@ Jede Phase endet mit grünem Prüfstand (`tests/puzzle.html`) und einem Eintrag 
 - Ohne Haptik: Hover-Rand auf dem greifbaren Teil, Klick beim Greifen, anderer Klick beim Einrasten.
 - **Fertig, wenn:** ein 49er-Puzzle im Headset nur mit Händen lösbar ist, ohne dass Teile ungewollt aus der Hand fallen.
 
-### Phase 5 — Schachtel, Menü, Hinweise
+### Phase 5 — Schachtel, Menü, Hinweise  _(gebaut 2026-12-06, nur am Prüfstand getestet, nicht im Headset)_
 - `box.js`: kleine quadratische Schachtel auf dem Tisch, Deckel mit Foto. Deckel abnehmen (greifen), Schachtel greifen und kippen (> 100°) → Teile fallen heraus: einfache Ballistik + Tischkollision, kein Physik-Engine. Etwa die Hälfte landet mit der Rückseite oben, Überlappungen per kleinem Höhenversatz. Deckel bleibt als greifbare Vorlage liegen.
 - 2D-Fallback: kein Ausschütten, Teile werden direkt verteilt.
 - `menu.js`: Handfläche nach oben, 0,5 s → Menü schwebt über dem Handgelenk; Bedienung mit dem Zeigefinger der anderen Hand.

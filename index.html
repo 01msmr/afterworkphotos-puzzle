@@ -95,8 +95,8 @@
 	</aside>
 
 	<script>
-		const V = '0.1.3';
-		const modules = ['analyze', 'board', 'cut', 'data', 'hands', 'input2d', 'piece', 'save', 'sound', 'stage', 'table', 'win', 'xr'];
+		const V = '0.1.4';
+		const modules = ['analyze', 'board', 'box', 'cut', 'data', 'hands', 'input2d', 'menu', 'piece', 'save', 'sound', 'stage', 'table', 'win', 'xr'];
 		const imports = { three: '/res/vendor/three.module.js', puzzle: `/puzzle/res/puzzle/main.js?v=${V}` };
 		for (const m of modules) imports[`puzzle/${m}`] = `/puzzle/res/puzzle/${m}.js?v=${V}`;
 		const map = document.createElement('script');

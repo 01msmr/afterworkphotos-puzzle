@@ -35,6 +35,7 @@ addEventListener('resize', () => { if (!renderer.xr.isPresenting) fitCamera(); }
 
 // ---- a game ------------------------------------------------------------------------------------------
 function startGame(n, restore) {
+	if (app.xr && app.xr.beforeNewGame) app.xr.beforeNewGame();
 	if (app.board) { app.board.dispose(); material.normalMap && material.normalMap.dispose(); material.dispose(); }
 	if (card) { root.remove(card); card = null; }
 	N = n;
@@ -51,12 +52,14 @@ function startGame(n, restore) {
 	hud();
 	fitCamera();
 	$('start').classList.add('gone'); setTimeout(() => ($('start').hidden = true), 500);
-	$('hud').hidden = false; $('help').hidden = false; $('done').classList.remove('on');
-	input.enabled = true;
+	if (!renderer.xr.isPresenting) { $('hud').hidden = false; $('help').hidden = false; }
+	$('done').classList.remove('on');
+	input.enabled = !renderer.xr.isPresenting;
+	if (app.xr && app.xr.afterNewGame) app.xr.afterNewGame();
 	persist();
 }
 
-const persist = () => { const b = app.board; if (b && !b.won) saveSoon(app.photo.id, () => b.toSave()); };
+const persist = () => { const b = app.board; if (b && !b.won && !(app.box && app.box.full)) saveSoon(app.photo.id, () => b.toSave()); };
 
 function won(from) {
 	const b = app.board;
@@ -155,6 +158,7 @@ async function offerXR() {
 	app.analysis = a;
 	// the texture takes the bitmap; the analysis has already read it
 	photoTex = bitmapTexture(bitmap, { anisotropy: maxAniso });
+	app.photoTex = photoTex;
 	if (iconBitmap) iconTex = bitmapTexture(iconBitmap, { flip: false, repeat: true, anisotropy: maxAniso });
 	input = createInput2D({ canvas: renderer.domElement, camera, root, board: () => app.board, onHint: hint, onDebug: app.debug ? () => app.board.gather() : null });
 	input.enabled = false;

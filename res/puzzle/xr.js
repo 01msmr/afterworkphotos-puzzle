@@ -3,6 +3,8 @@
 import * as THREE from 'three';
 import { createHands } from 'puzzle/hands';
 import { createCalibrator } from 'puzzle/table';
+import { Box } from 'puzzle/box';
+import { createMenu } from 'puzzle/menu';
 import { sound } from 'puzzle/sound';
 
 function textPlane(text, w = 0.5) {
@@ -34,7 +36,7 @@ export async function startXR({ app, fitCamera, input, onEnd }) {
 	for (const id of ['start', 'hud', 'help', 'done']) document.getElementById(id).hidden = true;
 
 	const hands = [0, 1].map(i => { const h = renderer.xr.getHand(i); h.addEventListener('connected', e => { h.userData.handedness = e.data.handedness; }); scene.add(h); return h; });
-	const hs = createHands({ hands, getBoard: () => app.board, root, scene, sound, showJoints: !ar });
+	const hs = createHands({ hands, getBoard: () => app.board, getBox: () => app.box, root, scene, sound, showJoints: !ar });
 	let calibrated = false;
 	root.visible = false;
 	const prompt = textPlane('Lege eine Hand flach\nauf die Tischmitte', 0.5);
@@ -43,15 +45,41 @@ export async function startXR({ app, fitCamera, input, onEnd }) {
 	ring.rotation.x = -Math.PI / 2; ring.visible = false; ring.renderOrder = 9; scene.add(ring);
 	let ringStep = -1;
 
+	// the box: only on a fresh game (nothing touched, nothing restored); in front of the building area
+	const setupBox = () => {
+		const b = app.board;
+		if (!b || b.touched || app.box) return;
+		const box = new Box({ root, board: b, photo: app.photoTex });
+		box.place(new THREE.Vector3(0, 0, b.size / 2 + 0.16), 0);
+		box.pack();
+		box.onEvent = e => { if (e === 'lid-on' || e === 'lid-off') sound.drop(); if (e === 'empty') sound.snap(); };
+		app.box = box;
+	};
 	const apply = ({ x, y, z, yaw }) => {
 		root.position.set(x, y, z); root.rotation.set(0, yaw, 0); root.visible = true;
+		const first = !calibrated;
 		calibrated = true; prompt.visible = false; ring.visible = false;
 		sound.snap();
+		if (first) setupBox();
 	};
 	const hand = h => h.userData.handedness || 'right';
 	// first: one hand; later: both hands flat for a moment lays the table again
 	let cal = createCalibrator({ hands, handedness: hand, need: 1, done: r => { apply(r); cal = createCalibrator({ hands, handedness: hand, need: 2, done: apply }); } });
 
+	const sizes = [8, 12, 16];
+	const menu = createMenu({
+		scene, hands, handedness: hand, sound,
+		getCamera: () => renderer.xr.getCamera(),
+		items: () => {
+			const b = app.board;
+			return [
+				{ label: `Hinweis · ${b.hints}`, disabled: b.hints <= 0 || b.won || !!(app.box && app.box.full), run: () => { if (b.hint()) sound.hint(); } },
+				{ label: 'Neu mischen', run: () => app.startGame(b.N) },
+				{ label: `Größe · ${b.N * b.N}`, run: () => app.startGame(sizes[(sizes.indexOf(b.N) + 1) % sizes.length]) },
+				{ label: 'Beenden', run: () => session.end() },
+			];
+		},
+	});
 	const v = new THREE.Vector3(), dir = new THREE.Vector3();
 	const api = {
 		update(dt) {
@@ -70,13 +98,17 @@ export async function startXR({ app, fitCamera, input, onEnd }) {
 				const flat = hands.map(hd => hd.joints && hd.joints['middle-finger-metacarpal']).filter(Boolean)[0];
 				if (flat) ring.position.copy(flat.position);
 			}
-			if (calibrated) hs.update(dt);
+			if (calibrated) { hs.update(dt); if (app.box) app.box.update(dt); menu.update(dt); }
 		},
+		// a new game replaces the board: the old box goes with it, a fresh one comes
+		beforeNewGame() { if (app.box) { app.box.dispose(); app.box = null; } },
+		afterNewGame() { if (calibrated) setupBox(); },
 		end() { session.end(); },
 		hands: hs,
 	};
 	session.addEventListener('end', () => {
-		hs.dispose(); hands.forEach(h => scene.remove(h)); scene.remove(prompt, ring);
+		hs.dispose(); menu.dispose(); hands.forEach(h => scene.remove(h)); scene.remove(prompt, ring);
+		if (app.box) { const full = app.box.full; app.box.dispose(); app.box = null; if (full) app.board.scatter(); }
 		root.position.set(0, 0, 0); root.rotation.set(0, 0, 0); root.visible = true;
 		scene.background = bg; renderer.setClearAlpha(1); table.setPassthrough(false);
 		for (const o of [...scene.children]) if (o.isMesh && o.geometry && o.geometry.type === 'SphereGeometry') scene.remove(o);

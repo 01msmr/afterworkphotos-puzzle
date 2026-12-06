@@ -21,7 +21,7 @@ export class Board {
 		this.cut = cut(N, S, seed);
 		this.material = material;
 		this.pieces = []; this.groups = new Set(); this.meshes = [];
-		this.time = 0; this.hints = 3; this.won = false;
+		this.time = 0; this.hints = 3; this.won = false; this.touched = false;
 		this.onSnap = null; this.onWin = null; this.onChange = null; this.onGrab = null; this.onLand = null;
 		this._glows = []; this._gid = 0;
 		for (const d of this.cut.pieces) {
@@ -43,7 +43,7 @@ export class Board {
 
 	// ---- groups ------------------------------------------------------------------------
 	_solo(p, pos, quat) {
-		const g = { id: this._gid++, pos: pos.clone(), quat: quat.clone(), pieces: [p], motion: null, held: false, vy: 0 };
+		const g = { id: this._gid++, pos: pos.clone(), quat: quat.clone(), pieces: [p], motion: null, held: false, boxed: false, vy: 0 };
 		p.rel.identity(); p.group = g; this.groups.add(g);
 		this._apply(g);
 		return g;
@@ -80,10 +80,10 @@ export class Board {
 			g.quat.setFromAxisAngle(UP, yaw);
 			if (down) g.quat.multiply(_q.setFromAxisAngle(new THREE.Vector3(1, 0, 0), Math.PI));
 			g.pos.set(x, T / 2 + (placed.length % 7) * 0.00035, z);
-			g.motion = null; g.held = false;
+			g.motion = null; g.held = false; g.boxed = false;
 			this._apply(g);
 		}
-		this.hints = 3; this.time = 0; this.won = false; this._changed();
+		this.hints = 3; this.time = 0; this.won = false; this.touched = false; this._changed();
 	}
 	// every piece on its home spot (the debug key, and the test of the cut)
 	gather() {
@@ -103,7 +103,7 @@ export class Board {
 	nearest(pt, max = 0.02) {
 		let best = null, bd = max;
 		for (const p of this.pieces) {
-			if (p.group.held) continue;
+			if (p.group.held || p.group.boxed) continue;
 			const d = this.distance(p, pt);
 			if (d < bd - 1e-5 || (best && Math.abs(d - bd) < 1e-5 && p.wpos.y > best.wpos.y)) { bd = d; best = p; }
 		}
@@ -117,7 +117,7 @@ export class Board {
 	}
 
 	// ---- holding, dropping, flipping -----------------------------------------------------
-	grab(g) { g.motion = null; g.held = true; g.vy = 0; this.onGrab && this.onGrab(g); }
+	grab(g) { g.motion = null; g.held = true; g.vy = 0; this.touched = true; this.onGrab && this.onGrab(g); }
 	hold(g, pos, quat) {
 		g.pos.copy(pos); g.quat.copy(quat);
 		this._clampTable(g);
@@ -148,7 +148,7 @@ export class Board {
 		let top = T / 2;
 		const mine = new Set(g.pieces);
 		for (const p of g.pieces) for (const q of this.pieces) {
-			if (mine.has(q) || q.group.held) continue;
+			if (mine.has(q) || q.group.held || q.group.boxed || (q.group.motion && q.group.motion.type === 'ballistic')) continue; // only what lies still counts
 			if (Math.hypot(q.wpos.x - p.wpos.x, q.wpos.z - p.wpos.z) < S * 0.8) top = Math.max(top, q.wpos.y + T);
 		}
 		return top; // flat, every member of a group shares the origin's height
@@ -157,6 +157,8 @@ export class Board {
 		g.vy = 0;
 		g.motion = { type: 'settle', q: this._flatTarget(g), rest: this._restY(g) };
 	}
+	// out of the box: a thrown piece, gravity only; it lands, then settles like any dropped piece
+	spill(g, v) { g.boxed = false; g.held = false; g.motion = { type: 'ballistic', v: v.clone() }; }
 	flip(g) {
 		if (g.held) return;
 		const c = new THREE.Vector3();
@@ -188,6 +190,18 @@ export class Board {
 					g.pos.y = m.rest; g.quat.copy(m.q); g.motion = null; this._apply(g);
 					this._landed(g);
 				}
+			} else if (m.type === 'ballistic') {
+				m.v.y -= 9.81 * dt;
+				g.pos.addScaledVector(m.v, dt);
+				g.quat.slerp(this._flatTarget(g), 1 - Math.exp(-4 * dt));
+				const rest = this._restY(g);
+				if (g.pos.y <= rest && m.v.y < 0) {
+					if (rest > T / 2 + 3.5 * T && (m.bounces = (m.bounces || 0) + 1) <= 6) {   // a heap this high: slide off it
+						const a = Math.random() * Math.PI * 2;
+						m.v.set(Math.cos(a) * 0.35, 0.9, Math.sin(a) * 0.35); g.pos.y = rest + 0.0005;
+					} else { g.pos.y = rest; g.vy = 0; g.motion = { type: 'settle', q: this._flatTarget(g), rest }; }
+				}
+				this._apply(g);
 			} else if (m.type === 'flip') {
 				m.t = Math.min(1, m.t + dt / 0.5);
 				const e = m.t * m.t * (3 - 2 * m.t);
@@ -232,7 +246,7 @@ export class Board {
 			for (const a of dropped) {
 				for (const bi of a.nb) {
 					const b = this.pieces[bi];
-					if (b.group === a.group || b.group.held || this.up(b.group) < 0.9) continue;
+					if (b.group === a.group || b.group.held || b.group.boxed || this.up(b.group) < 0.9) continue;
 					if (this._fits(a, b).ok) { hit = [a, b]; break; }
 				}
 				if (hit) break;
@@ -316,9 +330,11 @@ export class Board {
 	// ---- hints: a loose piece that fits the biggest group, and its place ----------------------
 	hint() {
 		if (this.hints <= 0 || this.won) return null;
-		const big = [...this.groups].reduce((a, b) => (b.pieces.length > a.pieces.length ? b : a));
+		const free = [...this.groups].filter(g => !g.boxed);
+		if (!free.length) return null;
+		const big = free.reduce((a, b) => (b.pieces.length > a.pieces.length ? b : a));
 		const cands = [];
-		for (const a of big.pieces) for (const bi of a.nb) { const b = this.pieces[bi]; if (b.group !== big && !b.group.held) cands.push([b, a]); }
+		for (const a of big.pieces) for (const bi of a.nb) { const b = this.pieces[bi]; if (b.group !== big && !b.group.held && !b.group.boxed) cands.push([b, a]); }
 		if (!cands.length) return null;
 		// prefer a piece lying face up, then any
 		cands.sort((x, y) => this.up(y[0].group) - this.up(x[0].group));
@@ -354,7 +370,7 @@ export class Board {
 			}
 			this._apply(g);
 		}
-		this.time = s.time || 0; this.hints = s.hints ?? 3;
+		this.time = s.time || 0; this.hints = s.hints ?? 3; this.touched = true;
 		this.won = this.groups.size === 1;
 	}
 	_changed() { this.onChange && this.onChange(); }

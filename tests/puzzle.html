@@ -48,6 +48,8 @@ const tbl = await import('puzzle/table');
 const { analyze, suggest, SIZES, CUTS } = await import('puzzle/analyze');
 const data = await import('puzzle/data');
 const { saveGame, loadGame, clearGame } = await import('puzzle/save');
+const { Box, BOX, POUR_DEG } = await import('puzzle/box');
+const { createMenu } = await import('puzzle/menu');
 
 const mkBoard = N => new Board(new THREE.Group(), { N, seed: 1234, material: new THREE.MeshBasicMaterial() });
 const home = (b, i) => { const h = b.pieces[i].home; return new THREE.Vector3(h.x, T / 2, -h.y); };
@@ -440,6 +442,161 @@ await row('table: calibrating once more needs both hands', () => {
 	let n = 0; const cal = tbl.createCalibrator({ hands: [a, c], handedness: h => h.userData.handedness, need: 2, done: () => n++ });
 	c.visible = false; for (let i = 0; i < 100; i++) cal.update(1 / 72); assert(n === 0, 'one hand');
 	c.visible = true; for (let i = 0; i < 100; i++) cal.update(1 / 72); assert(n === 1, 'two hands');
+});
+
+// ---------------------------------------------------------------- the box (phase 5)
+const mkBox = (N = 8) => {
+	const b = mkBoard(N); b.scatter();
+	const root = b.root, box = new Box({ root, board: b, photo: new THREE.Texture() });
+	box.place(new THREE.Vector3(0, 0, 0.3), 0); box.pack();
+	return { b, box };
+};
+const step = (b, box, sec) => { for (let i = 0; i < sec * 60; i++) { box.update(1 / 60); b.update(1 / 60); } };
+const Z = new THREE.Vector3(0, 0, 1);
+const tiltBox = (box, deg, y = 0.25) => box.body.hold(new THREE.Vector3(0, y, 0.3), new THREE.Quaternion().setFromAxisAngle(Z, deg * Math.PI / 180));
+await row('box: packed — every piece inside it, none loose, none can be picked, hinted or snapped', () => {
+	const { b, box } = mkBox();
+	assert(box.full && b.pieces.every(p => p.group.boxed), 'boxed');
+	for (const p of b.pieces) {
+		const l = p.wpos.clone().sub(box.body.pos);
+		assert(Math.abs(l.x) < BOX.w / 2 && Math.abs(l.z - 0) < BOX.w / 2 + 1e-9 + 0 && l.y > 0 && l.y < BOX.h, 'inside ' + l.toArray());
+	}
+	assert(b.nearest(b.pieces[3].wpos, 0.05) === null, 'not pickable');
+	assert(b.hint() === null, 'no hint while boxed');
+	assert(b.pieces.every(p => p.group.pieces.length === 1));
+});
+await row('box: it carries its pieces — move the box, they come with it', () => {
+	const { b, box } = mkBox();
+	const p0 = b.pieces[7].wpos.clone();
+	box.body.grab(); box.body.hold(new THREE.Vector3(0.2, 0.1, 0.5), box.body.quat); box.update(1 / 60);
+	const d = b.pieces[7].wpos.clone().sub(p0);
+	near(d.x, 0.2, 0.02); near(d.y, 0.1, 0.02); near(d.z, 0.2, 0.02);
+});
+await row('box: grab the lid off, set it back on (snaps), set it elsewhere (rests flat on the table, picture up)', () => {
+	const { b, box } = mkBox();
+	const top = box.lid.pos.clone();
+	const n = box.nearest(top.clone().add(new THREE.Vector3(0, 0.004, 0)), 0.01);
+	assert(n && n.thing === box.lid, 'the lid is what a pinch at the top finds');
+	box.lid.grab(); assert(!box.lid.attached);
+	box.lid.hold(top.clone().add(new THREE.Vector3(0.3, 0.1, 0)), new THREE.Quaternion());
+	box.lid.release(); step(b, box, 2);
+	assert(!box.lid.attached); near(box.lid.pos.y, BOX.lidH / 2, 1e-3, 'on the table'); assert(box.lid.motion === null);
+	box.lid.grab(); box.lid.hold(top.clone().add(new THREE.Vector3(0.01, 0.02, -0.01)), new THREE.Quaternion().setFromAxisAngle(Z, 0.1));
+	box.lid.release(); step(b, box, 1);
+	assert(box.lid.attached, 'back on'); near(box.lid.pos.distanceTo(top), 0, 1e-4, 'exactly on');
+});
+await row('box: the lid stays on the box when the box moves; the box can be taken with the lid on', () => {
+	const { b, box } = mkBox();
+	box.body.grab(); box.body.hold(new THREE.Vector3(0.1, 0.2, 0.3), box.body.quat); box.update(1 / 60);
+	near(box.lid.pos.y, 0.2 + BOX.h + BOX.lidH / 2, 1e-6); near(box.lid.pos.x, 0.1, 1e-6);
+});
+await row(`box: tipped to 90° nothing pours; to 110° (past ${POUR_DEG}°) with the lid off, everything does`, () => {
+	let info = '';
+	const { b, box } = mkBox();
+	box.lid.grab(); box.lid.hold(new THREE.Vector3(0.5, 0.2, 0.3), new THREE.Quaternion()); box.lid.release();
+	box.body.grab(); tiltBox(box, 90); step(b, box, 1);
+	assert(box.full && b.pieces.every(p => p.group.boxed), 'poured at 90°');
+	tiltBox(box, 110); step(b, box, 0.5);
+	const out = b.pieces.filter(p => !p.group.boxed).length;
+	assert(out > 5 && out < 40, 'about 45 a second, got ' + out + ' in 0.5 s');
+	step(b, box, 6);
+	assert(!box.full && b.pieces.every(p => !p.group.boxed), 'all out');
+	for (let i = 0; i < 240; i++) { box.update(1 / 60); b.update(1 / 60); }
+	assert(b.pieces.every(p => !p.group.motion), 'all landed');
+	assert(b.groups.size === 64, 'no piece lost or joined');
+	assert([...b.groups].every(g => b.up(g) > 0.999), 'every piece face up (BOX_BACK_SHARE = 0)');
+	const top = Math.max(...b.pieces.map(p => p.wpos.y));
+	assert(b.pieces.every(p => p.wpos.y >= T / 2 - 1e-6), 'below the table');
+	assert(top < 0.02, 'a tower of ' + Math.round(top / T) + ' pieces');
+	info = `highest piece ${(top * 1000).toFixed(1)} mm`;
+	assert(b.touched, 'a game that was poured is begun');
+	return info;
+});
+await row('box: with the lid on, tipping pours nothing', () => {
+	const { b, box } = mkBox();
+	box.body.grab(); tiltBox(box, 150); step(b, box, 2);
+	assert(box.full && b.pieces.every(p => p.group.boxed));
+});
+await row('box: released in the air it falls and rights itself upright, flat on the table', () => {
+	const { b, box } = mkBox();
+	box.body.grab(); tiltBox(box, 70, 0.1); box.body.release(); step(b, box, 3);
+	assert(box.tilt < 0.5, 'upright ' + box.tilt); near(box.body.pos.y, 0, 1e-3);
+});
+await row('box: nothing of it goes through the table', () => {
+	const { box } = mkBox();
+	box.body.grab(); tiltBox(box, 80, -0.5);
+	_check: { const m = new THREE.Matrix4().compose(box.body.pos, box.body.quat, new THREE.Vector3(1, 1, 1)); for (const [x, y, z] of [[-1, 0, -1], [1, 0, 1], [1, 1, 1], [-1, 1, -1]]) assert(new THREE.Vector3(x * BOX.w / 2, y * BOX.h, z * BOX.w / 2).applyMatrix4(m).y >= -1e-9, 'corner below the table'); }
+});
+await row('box: spilled pieces fall with gravity, land on the table, then settle like dropped ones (and stack on each other)', () => {
+	const b = mkBoard(8); b.scatter(); const g = b.pieces[2].group, h = b.pieces[3].group;
+	g.pos.set(0.7, 0.2, 0.7); g.quat.identity(); h.pos.set(0.7, 0.2, 0.7); h.quat.identity();
+	b.spill(g, new THREE.Vector3(0.2, 0, 0)); b.spill(h, new THREE.Vector3(0.2, 0, 0));
+	for (let i = 0; i < 8; i++) b.update(1 / 60);
+	assert(g.pos.y < 0.19 && g.pos.y > 0.05, 'falling ' + g.pos.y);
+	for (let i = 0; i < 90; i++) b.update(1 / 60);
+	assert(!g.motion && !h.motion); assert(Math.abs(g.pos.y - h.pos.y) > T * 0.9, 'one lies on the other');
+});
+await row('box: a pinch at the lid takes the lid, a pinch at a loose piece takes the piece, at the wall the box', () => {
+	const { b, box } = mkBox(); const root = b.root;
+	const h = fakeHand(), api = hands.createHands({ hands: [h], getBoard: () => b, getBox: () => box, root, scene: new THREE.Scene(), sound: { flip() {} } });
+	const pinchAt = p => {
+		h.set({ at: new THREE.Vector3(), gap: 0.05 }); const mid = () => tip(h).clone().add(h.joints['thumb-tip'].position).multiplyScalar(0.5);
+		const sh = p.clone().sub(mid()); for (const k in h.joints) h.joints[k].position.add(sh); api.update(1 / 72);
+		h.set({ at: new THREE.Vector3(), gap: 0.002 }); const sh2 = p.clone().sub(mid()); for (const k in h.joints) h.joints[k].position.add(sh2); api.update(1 / 72);
+	};
+	const open = () => { h.set({ at: new THREE.Vector3(0, 2, 0), gap: 0.05 }); api.update(1 / 72); };
+	pinchAt(box.lid.pos.clone().add(new THREE.Vector3(0, 0.003, 0)));
+	assert(box.lid.held && !box.lid.attached && !box.body.held, 'lid'); open(); assert(!box.lid.held);
+	box.lid.motion = null;
+	pinchAt(new THREE.Vector3(BOX.w / 2 + 0.003, 0.03, 0.3));
+	assert(box.body.held, 'box wall'); open();
+	// a loose piece beside the box
+	const g = b.pieces[0].group; g.boxed = false; g.pos.set(-0.5, T / 2, 0.3); g.quat.identity(); b._apply(g); box.queue = box.queue.filter(q => q !== g);
+	pinchAt(new THREE.Vector3(-0.5, 0.004, 0.3));
+	assert(g.held && !box.body.held && !box.lid.held, 'piece');
+});
+
+// ---------------------------------------------------------------- the menu (phase 5)
+const mkMenu = () => {
+	const A = fakeHand('right'), B = fakeHand('left'), scene = new THREE.Scene(), log = [];
+	const cam = new THREE.PerspectiveCamera(); cam.position.set(0, 1.5, 1.2); cam.updateMatrixWorld();
+	const menu = createMenu({ scene, hands: [A, B], handedness: h => h.userData.handedness, getCamera: () => cam, sound: { snap() {} },
+		items: () => [{ label: 'Hinweis · 3', run: () => log.push('hint') }, { label: 'Neu mischen', run: () => log.push('again') }, { label: 'Größe', run: () => log.push('size') }, { label: 'Beenden', run: () => log.push('quit') }] });
+	const palmUp = () => { A.set({ at: new THREE.Vector3(0, 1, 0), gap: 0.05 }); for (const k in A.joints) A.joints[k].position.x *= -1; };
+	const palmDown = () => A.set({ at: new THREE.Vector3(0, 1, 0), gap: 0.05 });
+	B.set({ at: new THREE.Vector3(0.4, 1.3, 0.4), gap: 0.05 });
+	const tipAt = (row, z) => { // the poker's index tip at a height z in front of the row's button
+		const p = menu.mesh.localToWorld(menu.rowCenter(row).setZ(z));
+		const d = p.clone().sub(B.joints['index-finger-tip'].position); for (const k in B.joints) B.joints[k].position.add(d);
+	};
+	return { A, B, menu, log, palmUp, palmDown, tipAt };
+};
+await row('menu: palm up for 0.5 s shows it above the hand; palm away for 0.4 s hides it', () => {
+	const m = mkMenu(); m.palmUp();
+	for (let i = 0; i < 30; i++) m.menu.update(1 / 72); assert(!m.menu.visible, 'too early');
+	for (let i = 0; i < 12; i++) m.menu.update(1 / 72); assert(m.menu.visible, 'after 0.5 s');
+	assert(m.menu.mesh.position.y > 1.1 && Math.abs(m.menu.mesh.position.x) < 0.05, 'above the palm ' + m.menu.mesh.position.toArray());
+	m.palmDown(); for (let i = 0; i < 20; i++) m.menu.update(1 / 72); assert(m.menu.visible, 'a moment of grace');
+	for (let i = 0; i < 20; i++) m.menu.update(1 / 72); assert(!m.menu.visible, 'gone');
+});
+await row('menu: a palm facing down, or a hand pinching, never opens it', () => {
+	const m = mkMenu(); m.palmDown(); for (let i = 0; i < 100; i++) m.menu.update(1 / 72); assert(!m.menu.visible);
+	const n = mkMenu(); n.A.set({ at: new THREE.Vector3(0, 1, 0), gap: 0.002 }); for (const k in n.A.joints) n.A.joints[k].position.x *= -1;
+	for (let i = 0; i < 100; i++) n.menu.update(1 / 72); assert(!n.menu.visible, 'pinching');
+});
+await row('menu: the other hand\'s finger pressing through a button runs it, once; hovering alone does nothing', () => {
+	const m = mkMenu(); m.palmUp(); for (let i = 0; i < 50; i++) m.menu.update(1 / 72);
+	m.tipAt(1, 0.005 + 0.03); m.menu.update(1 / 72); m.menu.update(1 / 72); assert(!m.log.length, 'hover');
+	m.tipAt(1, 0.005 + 0.002); m.menu.update(1 / 72); assert(m.log.join() === 'again', 'pressed: ' + m.log);
+	m.tipAt(1, 0.005 + 0.002); for (let i = 0; i < 10; i++) m.menu.update(1 / 72); assert(m.log.length === 1, 'held in the plane does not repeat');
+	m.tipAt(1, 0.005 + 0.04); m.menu.update(1 / 72); m.tipAt(3, 0.005 + 0.002); for (let i = 0; i < 40; i++) m.menu.update(1 / 72);
+	assert(m.log.join() === 'again,quit', 'another button after the cooldown: ' + m.log);
+});
+await row('menu: a finger beside the panel, or behind it, presses nothing', () => {
+	const m = mkMenu(); m.palmUp(); for (let i = 0; i < 50; i++) m.menu.update(1 / 72);
+	const p = m.menu.mesh.localToWorld(m.menu.rowCenter(0).setZ(0.007).setX(0.2)); const d = p.sub(m.B.joints['index-finger-tip'].position); for (const k in m.B.joints) m.B.joints[k].position.add(d);
+	m.menu.update(1 / 72); assert(!m.log.length, 'beside');
+	m.tipAt(0, -0.08); m.menu.update(1 / 72); assert(!m.log.length, 'behind');
 });
 
 document.getElementById('sum').textContent = fails ? `${fails} of ${count} FAILED` : `all ${count} ok`;
