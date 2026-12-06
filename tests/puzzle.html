@@ -324,7 +324,7 @@ await row('hands: grabbing keeps the offset — the piece does not jump; it foll
 	const put = (dx, gap) => {
 		h.set({ at: new THREE.Vector3(0, 0.012, 0), gap });
 		const mid = tip(h).clone().add(h.joints['thumb-tip'].position).multiplyScalar(0.5);
-		const shift = new THREE.Vector3(pinchAt.x + dx, 0.012, pinchAt.z).sub(mid);
+		const shift = new THREE.Vector3(pinchAt.x + dx, pinchAt.y, pinchAt.z).sub(mid);
 		for (const k in h.joints) h.joints[k].position.add(shift);
 	};
 	put(0, 0.05); api.update(1 / 72);

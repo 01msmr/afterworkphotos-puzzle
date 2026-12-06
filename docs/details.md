@@ -30,7 +30,7 @@ Status: phases 0–4 of `PLAN.md` are built and pass the bench; the hand code ha
 ## Hands
 
 - **Pinch** is the distance between the *surfaces* of thumb and index tip (centres minus both radii — touching tips are ≈ 1.5 cm apart by centre). Closes below **0.3 cm**, opens above **1.5 cm**, holds between.
-- **Grab:** the nearest piece within **2 cm** of the pinch point (the midpoint of the tips); its whole group. The offset `inverse(hand) × group` is kept, so nothing jumps. The pose goes through a One-Euro filter (3 position + 4 quaternion components, one hemisphere). The palm frame (x across, y out of the palm, z along the fingers) comes from wrist + index/pinky/middle metacarpals.
+- **Grab:** the nearest piece within **1 cm** of the pinch point (the midpoint of the tips); its whole group. The offset `inverse(hand) × group` is kept, so nothing jumps. The pose goes through a One-Euro filter (3 position + 4 quaternion components, one hemisphere). The palm frame (x across, y out of the palm, z along the fingers) comes from wrist + index/pinky/middle metacarpals.
 - **Lost tracking** is forgiven for 0.3 s, then the piece is let go.
 - **Double tap:** the index tip's surface within 3 mm of a piece, away again beyond 12 mm, and again within 0.4 s → flip. Not while thumb and index are within 3 cm (a pinch is coming).
 - **Tablecloth:** both hands pinching into empty space → the root follows their midpoint and turns about the vertical with the line between them.

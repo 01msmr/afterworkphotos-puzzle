@@ -19,7 +19,7 @@ Arbeitsweise: **erst Funktion, dann Design. KISS / YAGNI** — keine Optionen, k
 
 AWP liegt auf netcup/Plesk; der Server zieht `main` von AWP. `/puzzle/` muss dort als Unterordner landen.
 
-- **Variante A (bevorzugt):** In Plesk ein zweites Git-Repo `afterworkphotos-puzzle` mit Deploy-Pfad `httpdocs/puzzle`.
+- **Variante A (gewählt, Uli 2026-12-06):** In Plesk ein zweites Git-Repo `afterworkphotos-puzzle` mit Deploy-Pfad `httpdocs/puzzle`.
   In AWP `.gitignore` → `puzzle/` eintragen, damit das AWP-Deployment den Ordner nicht anfasst.
 - **Variante B (Fallback):** GitHub Action im Puzzle-Repo schreibt bei Push auf `main` den Inhalt nach `afterworkphotos/puzzle/` (Commit per Deploy-Key). Dann zieht der Server ihn mit AWP.
 
@@ -128,7 +128,7 @@ Jede Phase endet mit grünem Prüfstand (`tests/puzzle.html`) und einem Eintrag 
 - `hands.js`:
   - **Pinch-Abstand als Oberflächenabstand:** `|tip_daumen − tip_zeige| − r_daumen − r_zeige` (WebXR liefert Gelenk*mittelpunkte* mit Radius; berührende Fingerkuppen sind sonst ≈ 1,5 cm auseinander). Greifen < 0,3 cm, Loslassen > 1,5 cm. ⚠ Im Headset verifizieren, ob 0,3 cm zuverlässig erreicht wird; sonst Wert mit Uli anpassen.
   - **One-Euro-Filter** auf Position und Rotation der Greifpose (Startwerte: `minCutoff 1.0`, `beta 0.5` für Meter, `dCutoff 1.0`; im Headset nachjustieren).
-  - Greifen: nächstes Teil (bzw. dessen Gruppe) innerhalb 2 cm um den Pinch-Punkt. Greif-Versatz merken, damit das Teil nicht springt.
+  - Greifen: nächstes Teil (bzw. dessen Gruppe) innerhalb 1 cm um den Pinch-Punkt. Greif-Versatz merken, damit das Teil nicht springt.
   - Ablegen nach den Regeln aus Abschnitt 4.
   - **Doppeltipp:** Zeigefingerspitze berührt dieselbe Teil-Oberseite zweimal innerhalb 400 ms, ohne Pinch → Teil hüpft 3 cm, dreht sich um, landet.
   - **Spielfläche verschieben:** beide Hände pinchen ohne Teil in Reichweite → alle Teile folgen Verschiebung + Drehung um die Hochachse.

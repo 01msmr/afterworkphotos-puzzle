@@ -2,13 +2,13 @@
 // `.joints[name] = { position, jointRadius }` in world space (hands hang off the scene, not the board).
 //   pinch   thumb tip + index tip, as a distance between SURFACES (tip centres minus both radii):
 //           closes below 0.3 cm, opens above 1.5 cm
-//   grab    the nearest piece within 2 cm of the pinch point, its whole group; the offset between hand
+//   grab    the nearest piece within 1 cm of the pinch point, its whole group; the offset between hand
 //           and group is kept so nothing jumps; the grab pose goes through a One-Euro filter
 //   tap     index tip touches the same piece twice within 0.4 s, no pinch → it hops and turns over
 //   cloth   both hands pinch into empty space → every piece follows, like a tablecloth
 import * as THREE from 'three';
 
-export const PINCH_ON = 0.003, PINCH_OFF = 0.015, GRAB_R = 0.02;
+export const PINCH_ON = 0.003, PINCH_OFF = 0.015, GRAB_R = 0.01;
 export const TAP_DOWN = 0.003, TAP_UP = 0.012, TAP_WINDOW = 0.4;
 // 0.5 for beta is nearly a no-op in metres (+0.25 Hz at 0.5 m/s): a fast hand would lag. Start at 8, tune in the headset.
 export const FILTER = { minCutoff: 1.0, beta: 8, dCutoff: 1.0 };
