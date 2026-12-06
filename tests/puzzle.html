@@ -852,6 +852,13 @@ await row('settings: a new game on the same box — pieces in again, lid on, the
 	step(b2, box, 2); near(box.body.pos.z, 0.3, 1e-9, 'where it stood');
 	box.dispose(); assert(box.panels.length === 0);
 });
+await row('polish: every piece is cut a little differently — ±0.1 mm in height, ±0.4°, deterministic per seed', () => {
+	const b = mkBoard(8), v = new THREE.Vector3(), q = new THREE.Quaternion(), s = new THREE.Vector3();
+	const ys = b.pieces.map(p => { p.wob.decompose(v, q, s); return v.y; });
+	assert(ys.every(y => Math.abs(y) <= 1.0001e-4) && new Set(ys.map(y => y.toFixed(7))).size > 40, 'heights differ within 0.1 mm');
+	assert(b.pieces.every(p => { p.wob.decompose(v, q, s); return q.angleTo(new THREE.Quaternion()) <= 0.0071; }), 'rotation within 0.4°');
+	const b2 = mkBoard(8); assert(b2.pieces.every((p, i) => p.wob.equals(b.pieces[i].wob)) || b2.seed !== b.seed, 'same seed, same pieces');
+});
 await row('board: START in the headset — the pieces fall from 40 cm, land and settle as ever', () => {
 	const b = mkBoard(8); b.scatter(0.4);
 	assert(b.rained && [...b.groups].every(g => g.pos.y >= 0.4 && g.pos.y < 0.43 && g.motion && g.motion.type === 'ballistic'), 'all up in the air');

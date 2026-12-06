@@ -46,7 +46,9 @@ export function createStage(container) {
 	sun.shadow.mapSize.set(2048, 2048);
 	const c = sun.shadow.camera; c.left = -1.2; c.right = 1.2; c.top = 1.2; c.bottom = -1.2; c.near = 0.5; c.far = 4;
 	sun.shadow.bias = -0.0004; sun.shadow.normalBias = 0.0006; sun.shadow.radius = 3.5;
-	root.add(sun, sun.target);
+	const fill = new THREE.DirectionalLight(0xb9d0ff, 0.38);   // a cool fill from the other side, no shadow: the shaded edges stay readable
+	fill.position.set(-1.1, 1.2, -0.8);
+	root.add(sun, sun.target, fill);
 
 	const resize = () => {
 		const w = container.clientWidth || innerWidth, h = container.clientHeight || innerHeight;

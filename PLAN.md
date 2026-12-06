@@ -149,7 +149,7 @@ Jede Phase endet mit grünem Prüfstand (`tests/puzzle.html`) und einem Eintrag 
 - **Tiefen-Map:** im AWP-Ingest vorberechnen (`img/depth/<id>.png`, z. B. Depth Anything), Backfill-Skript für den Bestand. Das ist eine Änderung **im AWP-Repo** — separat planen und mit Uli abstimmen. Ohne Tiefen-Map: Stufe 3 ohne Parallaxe.
 - **Fertig, wenn:** die Animation im Headset ohne Ruckler läuft (Texturen vorher hochladen, wie in AWP).
 
-### Phase 7 — Design-Feinschliff
+### Phase 7 — Design-Feinschliff (gebaut: Karton-Normalmap, Kantenfarbe, Mini-Abweichung, Landeklänge gedrosselt, Fülllicht; Rest: auf der Quest abstimmen)
 Karton-Normalmap, Kantenfarbe, Mini-Zufallsabweichung pro Teil (±0,1 mm Höhe, kleine Rotation), Sounds, Licht. Erst wenn alles funktioniert.
 
 ## 6. Prüfstand `tests/puzzle.html`

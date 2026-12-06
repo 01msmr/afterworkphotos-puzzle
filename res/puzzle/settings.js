@@ -22,7 +22,7 @@ export function createSettings({ getSize, setSize, start, sizes = [8, 12, 16] })
 export const isButton = s => s.kind === 'button';
 export const optionText = o => (typeof o.text === 'function' ? o.text() : o.text);
 
-const INK = '#f1ebe0', MUTE = '#a9a296', GOLD = '#ffcf5a';
+const INK = '#f1ebe0', MUTE = '#cbc4b6', GOLD = '#ffcf5a';
 
 // A row of printed options, laid out from the font's own advances. Options: em (letter height of the chosen
 // one's 3D letters), inactive (the printed size of the others, × em), captions: print each setting's name in
@@ -77,7 +77,7 @@ export class ChoicePanel {
 				continue;
 			}
 			if (active && fontReady()) continue;       // the chosen one stands in 3D instead (flat gold without the font)
-			g.fillStyle = active ? GOLD : hov ? INK : MUTE; g.globalAlpha = active ? 1 : hov ? 0.95 : 0.75;   // the others: smaller, lighter, dim grey — only a hover lifts them
+			g.fillStyle = active ? GOLD : hov ? INK : MUTE; g.globalAlpha = active ? 1 : hov ? 1 : 0.92;   // the others: smaller, lighter, dim grey — only a hover lifts them
 			g.font = `${active ? 700 : 500} ${Math.round(this.em * (active ? 1 : this.inactive) * k)}px system-ui, sans-serif`; g.fillText(s.str, x, ym);
 			g.globalAlpha = 1;
 		}

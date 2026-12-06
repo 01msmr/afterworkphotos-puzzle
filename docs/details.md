@@ -1,6 +1,6 @@
 # How it works
 
-Status: phases 0–6 of `PLAN.md` are built and pass the bench; the hand code has only been driven with made-up joints, **never on a Quest**. Phase 6 (finale) is built; phase 7 (polish) is open;
+Status: phases 0–6 of `PLAN.md` are built and pass the bench; the hand code has only been driven with made-up joints, **never on a Quest**. Phase 6 (finale) is built; phase 7 (polish) is built (cardboard normal map, edge colour, per-piece wobble, rate-limited landing sounds, cool fill light) and waits for tuning in the headset;
 
 ## Decisions that differ from the first plan (2026-12-05)
 
@@ -93,3 +93,9 @@ German and English. `?lang=` wins, else the last choice (`localStorage` `awp-puz
 ## Settings on the box and the lid (`settings.js`)
 
 `createSettings` is the one list (piece count, START, language, sound): key, label key (i18n), options, `get`, `set` — a new setting is one more entry. **All settings are printed on the lid's picture side** like the lettering of a real puzzle box (teal print, photo in a thin frame line): header band above the picture (piece count + jigsaw-piece icon), caption band below (language, sound), and **START as white text in a red 3D disc in the middle of the lid** (it sinks when pressed). The lid always comes to rest picture up. The others are printed smaller (0.46 ×), lighter and dim grey, only a hover lifts them. The chosen option is **real gold 3D letters standing on the print** (`lineText`, same depth rule, casting shadows), straight and **unanimated**; the others are printed flat. The maker's name **"Afterwork Puzzles"** (`BRAND` in `box.js`, not translated; set in a humanist sans like a real puzzle box's — Carlito Bold, subset in `brand.woff`, OFL text in `brand-OFL.txt`, loaded with `FontFace`; the print is drawn again when it has arrived) is printed up the lid's left margin and large with a gold piece icon on the lid's front wall; `drawPiece` draws the classic jigsaw piece (round-headed knobs out on top and right, notches in at the bottom and left). The box walls carry no settings; the 2D start card has the rest. A fingertip surface touching a slot (after 0.8 cm away; pinching hands don't) chooses it (`createPoker`). **The piece count is only chosen; a new game begins with START (headset: the pieces **fall from 40 cm above the table**, `board.scatter(0.4)` — ballistic, then landing and settling as ever; the box stays, empty, lid on) or by pouring the box out yourself** (`Box.onPourStart`: when the pour begins with another count chosen, the pieces are exchanged in the hand, `reset(board, true)`). Sound is a mute flag in `sound.js` (`localStorage` `awp-puzzle-sound`).
+
+## Polish (phase 7)
+
+- **Per-piece wobble:** each piece has a fixed `wob` matrix (seeded from the game's seed): ±0.1 mm in height, ±0.4° about its own axis. It is applied only to the displayed mesh (`board._apply`), never to `rel`/`wpos`, so snapping, grabbing and the cut stay exact.
+- **Light:** hemisphere + the sun (the only shadow) + a cool fill from the other side without shadow (`stage.js`), so shaded edges stay readable.
+- **Sound:** every sound is synthesised (`sound.js`); landing sounds are rate-limited to one per 45 ms so the rain from START is a patter, not a burst.

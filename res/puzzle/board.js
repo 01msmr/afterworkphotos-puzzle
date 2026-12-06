@@ -24,11 +24,14 @@ export class Board {
 		this.time = 0; this.hints = 3; this.won = false; this.touched = false;
 		this.onSnap = null; this.onWin = null; this.onChange = null; this.onGrab = null; this.onLand = null;
 		this._glows = []; this._gid = 0;
+		const wob = mulberry32(this.seed ^ 0x9e3779b9);
 		for (const d of this.cut.pieces) {
 			const mesh = new THREE.Mesh(pieceGeometry(d, N, S), material);
 			mesh.castShadow = mesh.receiveShadow = true;
 			mesh.matrixAutoUpdate = false;
-			const piece = { ...d, mesh, group: null, rel: new THREE.Matrix4(), wpos: new THREE.Vector3() };
+			const piece = { ...d, mesh, group: null, rel: new THREE.Matrix4(), wpos: new THREE.Vector3(),
+				// no two pieces cut exactly alike: ±0.1 mm in height, ±0.4° about their own axis (the picture's edges stay true, only the display shifts)
+				wob: new THREE.Matrix4().makeRotationY((wob() * 2 - 1) * 0.007).setPosition(0, (wob() * 2 - 1) * 0.0001, 0) };
 			mesh.userData.piece = piece;
 			this.pieces.push(piece); this.meshes.push(mesh); root.add(mesh);
 		}
@@ -53,8 +56,8 @@ export class Board {
 		this._gm(g, _m);
 		for (const p of g.pieces) {
 			_m2.multiplyMatrices(_m, p.rel);
-			p.mesh.matrix.copy(_m2); p.mesh.matrixWorldNeedsUpdate = true;
 			p.wpos.setFromMatrixPosition(_m2);
+			p.mesh.matrix.copy(_m2).multiply(p.wob); p.mesh.matrixWorldNeedsUpdate = true;
 		}
 	}
 	// world (board frame) pose of a piece

@@ -60,7 +60,7 @@ function startGame(n, restore, opts = {}) {
 	table.setFrame(board.size);
 	if (restore) board.restore(restore); else board.scatter(renderer.xr.isPresenting && !opts.boxed ? RAIN_H : 0);
 	board.onGrab = () => sound.grab();
-	board.onLand = () => { sound.drop(); persist(); };
+	board.onLand = () => { const n = performance.now(); if (n - lastDrop > 45) { lastDrop = n; sound.drop(); } persist(); };   // a rain of pieces is not a machine gun
 	board.onSnap = () => { sound.snap(); persist(); };
 	board.onWin = from => won(from);
 	hud();
@@ -74,7 +74,7 @@ function startGame(n, restore, opts = {}) {
 
 const persist = () => { const b = app.board; if (b && !b.won && !(app.box && app.box.full)) saveSoon(app.photo.id, () => b.toSave()); };
 
-let lastWin = null;
+let lastWin = null, lastDrop = 0;
 async function won(from) {
 	const b = app.board, N = b.N, sec = b.time, photo = app.photo;
 	sound.win(); winWave(b, from);
