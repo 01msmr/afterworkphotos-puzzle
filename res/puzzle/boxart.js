@@ -60,11 +60,11 @@ export function drawArt(c, photo = null) {
 	g.fillText(BRAND, x0, ym);
 	drawPiece(g, x0 + tw + fs * 0.9, ym, fs * 0.95, '#ffcf5a');
 	// the "choose another puzzle" sign left of the name: a small white 3 x 3 grid of symbolic boxes
-	{ const sz = fs * 1.35, cell = sz / 3, bx = x0 - fs * 0.55 - sz, by = ym - sz / 2;
+	{ const sz = fs * 1.05, cell = sz / 3, bx = x0 - fs * 0.55 - sz, by = ym - sz / 2;
 		g.fillStyle = 'rgba(244,239,230,.96)';
 		for (let i = 0; i < 3; i++) for (let j = 0; j < 3; j++) {
 			const mid = i === 1 && j === 1;   // the middle one, the chosen puzzle: bigger, lying on the table
-			drawMiniBox(g, bx + (i + 0.5) * cell, by + (j + 0.5) * cell, cell * (mid ? 0.98 : 0.84), mid, mid ? 1 : 0.75);
+			drawMiniBox(g, bx + (i + 0.5) * cell, by + (j + 0.5) * cell, cell * (mid ? 1.15 : 0.78), mid, mid ? 1 : 0.75);
 		} }
 	return c;
 }
