@@ -19,21 +19,21 @@ export function paintField(g, W, H, step) {
 		g.beginPath(); g.arc(cx, cy, step * 0.46, 0, Math.PI * 2); g.stroke();
 	}
 }
-// a small box in perspective with the real proportions (BOX.w x BOX.w x BOX.h), turned a little, seen from above, white
-function drawMiniBox(g, cx, cy, size, yaw = 0.5, tilt = 0.62, D = 4) {
-	const h = (BOX.h + BOX.wall) / BOX.w, cy_ = Math.cos(yaw), sy = Math.sin(yaw), ct = Math.cos(tilt), st = Math.sin(tilt);
-	const rot = (x, y, z) => { const x1 = x * cy_ + z * sy, z1 = -x * sy + z * cy_; return [x1, y * ct - z1 * st, y * st + z1 * ct]; };
-	const pt = (x, y, z) => { const [a, b, c] = rot(x, y - h / 2, z), f = D / (D - c); return [a * f, -b * f]; };
-	const faces = [[[0, 1, 0], [[-.5, h, -.5], [.5, h, -.5], [.5, h, .5], [-.5, h, .5]], 1],
-		[[0, 0, 1], [[-.5, 0, .5], [.5, 0, .5], [.5, h, .5], [-.5, h, .5]], 0.86],
-		[[1, 0, 0], [[.5, 0, .5], [.5, 0, -.5], [.5, h, -.5], [.5, h, .5]], 0.7],
-		[[0, 0, -1], [[.5, 0, -.5], [-.5, 0, -.5], [-.5, h, -.5], [.5, h, -.5]], 0.86],
-		[[-1, 0, 0], [[-.5, 0, -.5], [-.5, 0, .5], [-.5, h, .5], [-.5, h, -.5]], 0.7]];
+// a small white box in perspective with the real proportions: `lying` on the table (seen from above), else standing
+// with its picture side to the viewer, turned a little to the right (like the choice cards)
+function drawMiniBox(g, cx, cy, size, lying, D = 4) {
+	const yaw = lying ? 0.5 : 0.32;
+	const t = (BOX.h + BOX.wall) / BOX.w, dx = 1, dy = lying ? t : 1, dz = lying ? 1 : t, tilt = lying ? 0.62 : 0.14;
+	const co = Math.cos(yaw), si = Math.sin(yaw), ct = Math.cos(tilt), st = Math.sin(tilt), X = dx / 2, Y = dy, Z = dz / 2;
+	const rot = (x, y, z) => { const x1 = x * co + z * si, z1 = -x * si + z * co; return [x1, y * ct - z1 * st, y * st + z1 * ct]; };
+	const pt = (x, y, z) => { const [a, b, c] = rot(x, y - dy / 2, z), f = D / (D - c); return [a * f, -b * f]; };
+	const faces = [[[0, 1, 0], [[-X, Y, -Z], [X, Y, -Z], [X, Y, Z], [-X, Y, Z]], 1],
+		[[0, 0, 1], [[-X, 0, Z], [X, 0, Z], [X, Y, Z], [-X, Y, Z]], 0.9],
+		[[1, 0, 0], [[X, 0, Z], [X, 0, -Z], [X, Y, -Z], [X, Y, Z]], 0.66]];
 	const all = faces.flatMap(f => f[1].map(v => pt(...v))), xs = all.map(v => v[0]), ys = all.map(v => v[1]);
 	const sc = size / Math.max(Math.max(...xs) - Math.min(...xs), Math.max(...ys) - Math.min(...ys)), ox = cx - (Math.max(...xs) + Math.min(...xs)) / 2 * sc, oy = cy - (Math.max(...ys) + Math.min(...ys)) / 2 * sc;
 	g.save(); g.lineJoin = 'round';
 	for (const [n, vs, shade] of faces) {
-		const [, ny, nz] = rot(...n); if (n[1] === 0 && nz <= 0 || n[1] && ny <= 0) continue;   // only the faces turned to the viewer
 		g.fillStyle = `rgba(${Math.round(244 * shade)},${Math.round(239 * shade)},${Math.round(230 * shade)},.97)`;
 		g.beginPath(); vs.forEach((v, i) => { const [x, y] = pt(...v); g[i ? 'lineTo' : 'moveTo'](ox + x * sc, oy + y * sc); }); g.closePath(); g.fill();
 	}
@@ -61,9 +61,9 @@ export function drawArt(c, photo = null) {
 	{ const sz = fs * 1.05, cell = sz / 3, bx = x0 - fs * 0.55 - sz, by = ym - sz / 2;
 		g.fillStyle = 'rgba(244,239,230,.96)';
 		for (let i = 0; i < 3; i++) for (let j = 0; j < 3; j++) {
-			const m = cell * 0.24;
-			if (i === 1 && j === 1) drawMiniBox(g, bx + 1.5 * cell, by + 1.5 * cell, cell * 1.4);   // the middle one, the chosen puzzle: a real box lying on the table
-			else { g.beginPath(); g.roundRect(bx + i * cell + m, by + j * cell + m, cell - 2 * m, cell - 2 * m, cell * 0.12); g.fill(); } } }
+			const mid = i === 1 && j === 1;   // the middle one, the chosen puzzle: bigger, lying on the table
+			drawMiniBox(g, bx + (i + 0.5) * cell, by + (j + 0.5) * cell, cell * (mid ? 1.4 : 0.78), mid);
+		} }
 	return c;
 }
 
