@@ -35,8 +35,8 @@ const INK = '#f1ebe0', MUTE = '#cbc4b6', GOLD = '#ffcf5a';
 // front of its options (small, muted), align: 'left' | 'center' | 'right', decor(g, k, { xEnd, yMid, em }): extra
 // printing after layout (the puzzle-piece icon).
 export class ChoicePanel {
-	constructor({ settings, width, height, em, inactive = 0.46, captions = false, capEm = em * 0.5, align = 'left', decor = null, gapAfter = {} }) {
-		this.gapAfter = gapAfter; this.f0 = settings.length === 1 && settings[0].style === 'stop' ? 1 : 0;   // (a lone round button fills its panel)
+	constructor({ settings, width, height, em, inactive = 0.46, captions = false, capEm = em * 0.5, align = 'left', decor = null, gapAfter = {}, vertical = false }) {
+		this.gapAfter = gapAfter; this.vertical = vertical;   // vertical: the options one under the other (a lone setting) this.f0 = settings.length === 1 && settings[0].style === 'stop' ? 1 : 0;   // (a lone round button fills its panel)
 		this.settings = settings; this.W = width; this.H = height; this.em0 = em; this.inactive = inactive; this.captions = captions;
 		this.capEm0 = capEm; this.align = align; this.decor = decor;
 		this.group = new THREE.Group();
@@ -51,6 +51,17 @@ export class ChoicePanel {
 	// where everything goes: widths from the font, shrunk to fit the panel, placed by `align`
 	layout() {
 		const { em0, capEm0, inactive } = this, tw = (str, e) => (fontReady() ? textWidth(str, e) : str.length * 0.62 * e);
+		if (this.vertical) {                                    // one setting, its options stacked, the first on top
+			const rows = [];                                    // a toggle or a button is one row, a plain setting a row per option
+			for (const s of this.settings) {
+				if (isToggle(s)) { const cur = s.options.find(o => o.v === s.get()) || s.options[0]; rows.push({ setting: s, v: null, o: cur, str: optionText(cur) }); }
+				else for (const o of s.options) rows.push({ setting: s, v: o.v, o, str: optionText(o) });
+			}
+			const n = rows.length, pitch = Math.min(this.H / n, this.em0 * 3.4);
+			this.slots = rows.map((r, i) => ({ ...r, cx: 0, cy: ((n - 1) / 2 - i) * pitch, w: this.W, h: pitch }));
+			this.caps = []; this.edges = {}; this.f = 1; this.em = em0; this.capEm = capEm0; this.xEnd = this.W / 2; this.hover = null;
+			return;
+		}
 		const slots = [], caps = [], edge = {}; let x = 0;
 		this.settings.forEach((s, gi) => {
 			if (gi) x += 1.1 * em0;
@@ -68,21 +79,21 @@ export class ChoicePanel {
 			if (this.gapAfter[s.key]) { edge[s.key] = x + this.gapAfter[s.key] * em0 / 2; x += this.gapAfter[s.key] * em0; }
 		});
 		const f = this.f0 ? 1 : Math.min(1, this.W * 0.98 / x), start = this.align === 'left' ? -this.W / 2 : this.align === 'right' ? this.W / 2 - x * f : -x * f / 2;
-		for (const sl of slots) { sl.cx = start + (sl.x0 + sl.w / 2) * f; sl.w *= f; }
+		for (const sl of slots) { sl.cx = start + (sl.x0 + sl.w / 2) * f; sl.w *= f; sl.cy = 0; }
 		for (const c of caps) { c.cx = start + c.x * f; c.w *= f; }
 		this.edges = {}; for (const key of Object.keys(edge)) this.edges[key] = start + edge[key] * f;
 		this.slots = slots; this.caps = caps; this.f = f; this.em = em0 * f; this.capEm = capEm0 * f; this.xEnd = start + x * f; this.hover = null;
 	}
 	isActive(slot) { return slot.setting.get() === slot.v; }
 	draw() {
-		const { cv, W } = this, g = cv.getContext('2d'), k = cv.width / W, ym = cv.height / 2;
+		const { cv, W } = this, g = cv.getContext('2d'), k = cv.width / W, ym0 = cv.height / 2;
 		g.clearRect(0, 0, cv.width, cv.height);
 		g.textBaseline = 'middle';
 		g.textAlign = 'left'; g.fillStyle = MUTE; g.font = `600 ${Math.round(this.capEm * k)}px system-ui, sans-serif`;
-		for (const c of this.caps) g.fillText(c.label, (c.cx + W / 2) * k, ym);
+		for (const c of this.caps) g.fillText(c.label, (c.cx + W / 2) * k, ym0);
 		g.textAlign = 'center';
 		for (const s of this.slots) {
-			const x = (s.cx + W / 2) * k, active = this.isActive(s), hov = this.hover === s;
+			const x = (s.cx + W / 2) * k, ym = ym0 - s.cy * k, active = this.isActive(s), hov = this.hover === s;
 			if (isToggle(s.setting)) {                 // a dual option: one button, it shows its state
 				const w = s.w * k * 0.96, h = this.em * 1.35 * k, sound = s.setting.icon === 'speaker', on = sound ? s.setting.get() : true;
 				g.strokeStyle = hov ? GOLD : INK; g.fillStyle = hov ? 'rgba(255,207,90,.28)' : 'rgba(255,255,255,.1)'; g.lineWidth = Math.max(2, this.em * k * 0.07);
@@ -114,13 +125,13 @@ export class ChoicePanel {
 			g.font = `${active ? 700 : 500} ${Math.round(this.em * (active ? 1 : this.inactive) * k)}px system-ui, sans-serif`; g.fillText(s.str, x, ym);
 			g.globalAlpha = 1;
 		}
-		if (this.decor) this.decor(g, k, { xEnd: (this.xEnd + W / 2) * k, yMid: ym, em: this.em * k, at: key => (this.edges[key] + W / 2) * k });
+		if (this.decor) this.decor(g, k, { xEnd: (this.xEnd + W / 2) * k, yMid: ym0, em: this.em * k, at: key => (this.edges[key] + W / 2) * k });
 		this.tex.needsUpdate = true;
 	}
 	// ---- the gold letters
 	_entry(slot, instant) {
 		const a = lineText(slot.str, this.em, slot.w * 0.95);
-		a.group.position.set(slot.cx, -0.365 * a.em, 0.0007);   // the letters stand on the print (each is already half its depth up)
+		a.group.position.set(slot.cx, slot.cy - 0.365 * a.em, 0.0007);   // the letters stand on the print (each is already half its depth up)
 		this.group.add(a.group);
 		return { group: a.group, letters: a.letters, t: 99, out: false, total: 0 };
 	}
@@ -146,6 +157,7 @@ export class ChoicePanel {
 	setHover(slot) { if (slot !== this.hover) { this.hover = slot; this.draw(); } }
 	slotAt(p) {
 		if (Math.abs(p.y) > this.H / 2) return null;
+		if (this.vertical) return this.slots.find(s => Math.abs(p.y - s.cy) <= s.h / 2) || null;
 		return this.slots.find(s => Math.abs(p.x - s.cx) <= s.w / 2) || null;
 	}
 	update(dt) {

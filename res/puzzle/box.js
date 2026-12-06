@@ -62,9 +62,9 @@ export class Box {
 		// the lid's top, like a puzzle box: a printed teal field, the photo in a thin frame, a header band above
 		// (the piece count with the jigsaw-piece icon, the START button) and a caption band below (language, sound)
 		this.art = { tex: canvasTex(1024, 1024, drawArt) };
-		const flat = (geo, mat, y, z = 0) => { const m = new THREE.Mesh(geo, mat); m.rotation.x = Math.PI / 2; m.position.set(0, y, z); m.receiveShadow = true; this.lidObj.add(m); return m; };
+		const flat = (geo, mat, y, z = 0, x = 0) => { const m = new THREE.Mesh(geo, mat); m.rotation.x = Math.PI / 2; m.position.set(x, y, z); m.receiveShadow = true; this.lidObj.add(m); return m; };
 		flat(new THREE.PlaneGeometry(BOX.lidW, BOX.lidW), new THREE.MeshStandardMaterial({ map: this.art.tex, roughness: 0.7, metalness: 0 }), -0.00015);
-		flat(new THREE.PlaneGeometry(ART.photo, ART.photo), this.mats.photo, -0.0003, -ART.photoY);
+		flat(new THREE.PlaneGeometry(ART.photo, ART.photo), this.mats.photo, -0.0003, -ART.photoY, ART.photoX);
 		// the maker's name large on the lid's front wall (the side the player looks at), with the piece icon
 		this.wallTex = canvasTex(1024, Math.round(1024 * (BOX.lidH * 0.5) / 0.15), drawWall);
 		loadBrandFont().then(() => { if (!this.gone) { this.art.tex.userData.draw(); this.wallTex.userData.draw(); } }).catch(() => {});   // printed again once the font is there
@@ -85,17 +85,16 @@ export class Box {
 	// along its bottom edge
 	addSettings(settings) {
 		const by = (...keys) => settings.filter(s => keys.includes(s.key));
-		const icon = (g, k, i) => drawPiece(g, i.at('size'), i.yMid, i.em * 1.15, 'rgba(244,239,230,.92)');
-		const hw = BOX.lidW / 2;
-		const plane = (panel, yc, parent = this.lidObj) => { panel.group.rotation.x = Math.PI / 2; panel.group.position.set(0, -0.0005, yc); parent.add(panel.group); };
-		// header band between the frame's top and the lid's edge: the piece count with the jigsaw-piece icon
-		const headTop = hw - 0.002, headBot = -ART.photoY + ART.photo / 2 + ART.frame + 0.002;
-		const header = new ChoicePanel({ settings: by('size'), width: 0.176, height: headTop - headBot, em: 0.0165, gapAfter: { size: 1.7 }, decor: icon, align: 'center' });
-		plane(header, (headTop + headBot) / 2);
-		// caption band below the picture: language, sound
-		const capTop = -ART.photoY - ART.photo / 2 - ART.frame - 0.002, capBot = -hw + 0.002;
-		const caption = new ChoicePanel({ settings: by('hint', 'lang', 'sound'), width: 0.176, height: capTop - capBot, em: 0.0072, inactive: 0.72, captions: true, capEm: 0.0048, align: 'center' });
-		plane(caption, (capTop + capBot) / 2);
+		const hw = BOX.lidW / 2, half = ART.photo / 2 + ART.frame;
+		const plane = (panel, yc, parent = this.lidObj, xc = 0) => { panel.group.rotation.x = Math.PI / 2; panel.group.position.set(xc, -0.0005, yc); parent.add(panel.group); };
+		// the piece count in the band under the picture (the title with its piece symbol is printed on top)
+		const capTop = -ART.photoY - half - 0.002, capBot = -hw + 0.002;
+		const count = new ChoicePanel({ settings: by('size'), width: 2 * half, height: capTop - capBot, em: 0.0125, align: 'center' });
+		plane(count, (capTop + capBot) / 2, this.lidObj, ART.photoX);
+		// the other settings in the right margin, one under the other: hint, language, sound
+		const colX = (ART.photoX + half + hw) / 2;
+		const side = new ChoicePanel({ settings: by('hint', 'lang', 'sound'), width: hw - ART.photoX - half - 0.007, height: 2 * half - 0.004, em: 0.0068, vertical: true });
+		plane(side, -ART.photoY, this.lidObj, colX);
 		// START: white text in a red disc (90 % opaque, flat like the print), in the middle of the lid
 		const R = 0.0165;
 		const start = new ChoicePanel({ settings: by('start'), width: 2 * R, height: 2 * R, em: 0.0075, align: 'center' });
@@ -105,8 +104,8 @@ export class Box {
 		quit.group.rotation.x = Math.PI / 2; quit.group.position.set(R + 0.0095, -0.0005, 0); this.lidObj.add(quit.group);
 		// START while no game runs (the box full, or a finished one), the stop button while one does
 		start.enabled = () => !this.running; quit.enabled = () => this.running;
-		this.ui = { header, caption, start, quit };
-		this.panels = [header, caption, start, quit];
+		this.ui = { count, side, start, quit };
+		this.panels = [count, side, start, quit];
 		this.syncSettings(false);
 	}
 	// another photo on the lid

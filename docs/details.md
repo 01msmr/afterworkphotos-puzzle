@@ -99,3 +99,11 @@ German and English. `?lang=` wins, else the last choice (`localStorage` `awp-puz
 - **Per-piece wobble:** each piece has a fixed `wob` matrix (seeded from the game's seed): ±0.1 mm in height, ±0.4° about its own axis. It is applied only to the displayed mesh (`board._apply`), never to `rel`/`wpos`, so snapping, grabbing and the cut stay exact.
 - **Light:** hemisphere + the sun (the only shadow) + a cool fill from the other side without shadow (`stage.js`), so shaded edges stay readable.
 - **Sound:** every sound is synthesised (`sound.js`); landing sounds are rate-limited to one per 45 ms so the rain from START is a patter, not a burst.
+
+## Photo choice (2D) and lid layout
+
+- `catalog.js`: filter state over `photos.json` (years range, places), `list()`, `yearCounts()`, `onChange`.
+- `browse2d.js`: DOM overlay `#browse` — dual-grip year bar with histogram, map (`placemap.js`, `map.json` from `scripts/make_map.py`) plus dropdown for places, grid of rendered box cards.
+- `boxart.js` (shared print: brand title top, gold piece symbol, photo, frame) and `boxcard.js` (small WebGL renderer, picture side facing the viewer); `main.js` `usePhoto`/`pick` switch the puzzle photo.
+- Lid layout: brand title + piece symbol on top, photo, piece count (64/144/256) below the photo, hint/language/sound stacked at the right (`vertical` ChoicePanel), START disc centred, quit circle beside it (START only when not running, quit only when running).
+- Not yet built: XR wall for photo choice (vertical in the air).

@@ -7,7 +7,7 @@ BOX.lidW = BOX.w + 2 * (BOX.clear + BOX.wall);   // the lid's inner width = the 
 BOX.lidH = BOX.h + BOX.wall;                     // the same shape, only wider: it reaches down to the table
 // ---- the printing: all in plane units of the lid's top (x right, y up the picture), metres
 export const BRAND = 'Afterwork Puzzles';
-export const ART = { photo: 0.134, photoY: 0.0065, frame: 0.0035 };   // the photo's side, its centre's offset below the middle (y = -photoY), the gap to the thin frame line
+export const ART = { photo: 0.126, photoX: -0.012, photoY: 0.0065, frame: 0.0035 };   // the photo's side, its centre's offset below the middle (y = -photoY), the gap to the thin frame line
 // a quatrefoil pattern like the border of a puzzle box, faint on teal
 export function paintField(g, W, H, step) {
 	const grad = g.createLinearGradient(0, 0, W, H); grad.addColorStop(0, '#0e4562'); grad.addColorStop(1, '#16546f');
@@ -24,17 +24,18 @@ export function drawArt(c, photo = null) {
 	const g = c.getContext('2d'), k = c.width / BOX.lidW;
 	paintField(g, c.width, c.height, 118 * c.width / 1024);
 	if (photo) {
-		const s = ART.photo * k, x = (BOX.lidW / 2 - ART.photo / 2) * k, y = (BOX.lidW / 2 + ART.photoY - ART.photo / 2) * k, m = Math.min(photo.width, photo.height);
+		const s = ART.photo * k, x = (BOX.lidW / 2 + ART.photoX - ART.photo / 2) * k, y = (BOX.lidW / 2 + ART.photoY - ART.photo / 2) * k, m = Math.min(photo.width, photo.height);
 		g.drawImage(photo, (photo.width - m) / 2, (photo.height - m) / 2, m, m, x, y, s, s);
 	}
 	const half = ART.photo / 2 + ART.frame;                      // the thin light line round the photo
 	g.strokeStyle = 'rgba(255,255,255,.6)'; g.lineWidth = 2.5 * c.width / 1024;
-	g.strokeRect((BOX.lidW / 2 - half) * k, (BOX.lidW / 2 + ART.photoY - half) * k, 2 * half * k, 2 * half * k);
-	// the maker's name, up the left margin like a box's spine lettering
-	const mid = (BOX.lidW / 2 - half) / 2 * k;
-	g.save(); g.translate(mid, (BOX.lidW / 2 + ART.photoY) * k); g.rotate(-Math.PI / 2);
-	g.fillStyle = 'rgba(244,239,230,.94)'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.font = `700 ${Math.round(mid * 0.84)}px ${FAMILY}, system-ui, sans-serif`;
-	g.fillText(BRAND, 0, 0); g.restore();
+	const fx = (BOX.lidW / 2 + ART.photoX - half) * k, fy = (BOX.lidW / 2 + ART.photoY - half) * k;
+	g.strokeRect(fx, fy, 2 * half * k, 2 * half * k);
+	// the maker's name always on top, left-aligned with the frame, the jigsaw-piece symbol right behind it
+	const band = fy, fs = band * 0.46, ym = band * 0.52;
+	g.fillStyle = 'rgba(244,239,230,.96)'; g.textAlign = 'left'; g.textBaseline = 'middle'; g.font = `700 ${Math.round(fs)}px ${FAMILY}, system-ui, sans-serif`;
+	g.fillText(BRAND, fx, ym);
+	drawPiece(g, fx + g.measureText(BRAND).width + fs * 0.9, ym, fs * 0.95, '#ffcf5a');
 	return c;
 }
 
