@@ -38,7 +38,7 @@ export class ChoicePanel {
 		this.tex = new THREE.CanvasTexture(this.cv); this.tex.colorSpace = THREE.SRGBColorSpace; this.tex.anisotropy = 4;
 		this.mesh = new THREE.Mesh(new THREE.PlaneGeometry(width, height), new THREE.MeshStandardMaterial({ map: this.tex, transparent: true, roughness: 0.9, metalness: 0 }));
 		this.mesh.position.z = 0.0004; this.group.add(this.mesh);
-		this.shown = {}; this.leaving = []; this.hover = null; this.pressT = 0; this.onDip = null;
+		this.shown = {}; this.leaving = []; this.hover = null; this.pressT = 0;
 		this.enabled = () => true;          // the owner can switch it off (a panel hidden under the lid)
 		this.layout(); this.draw();
 	}
@@ -71,8 +71,8 @@ export class ChoicePanel {
 		g.textAlign = 'center';
 		for (const s of this.slots) {
 			const x = (s.cx + W / 2) * k, active = this.isActive(s), hov = this.hover === s;
-			if (isButton(s.setting)) {                 // the button: white text in a red circle (a disc under it stands up in 3D)
-				g.fillStyle = hov ? '#e8333d' : '#cf2430'; g.beginPath(); g.arc(x, ym, Math.min(cv.width, cv.height) / 2 * 0.98, 0, Math.PI * 2); g.fill();
+			if (isButton(s.setting)) {                 // the button: white text in a red circle, 90 % opaque, flat (brighter while pressed or hovered)
+				g.fillStyle = this.pressT > 0 || hov ? 'rgba(240,58,70,.9)' : 'rgba(207,36,48,.9)'; g.beginPath(); g.arc(x, ym, Math.min(cv.width, cv.height) / 2 * 0.98, 0, Math.PI * 2); g.fill();
 				g.fillStyle = '#fff'; g.font = `800 ${Math.round(this.em * 1.05 * k)}px system-ui, sans-serif`; g.fillText(s.str, x, ym);
 				continue;
 			}
@@ -108,15 +108,15 @@ export class ChoicePanel {
 		for (const e of this.leaving) this._drop(e); this.leaving = [];
 		this.sync(false);
 	}
-	// a pressed button: the disc sinks and comes back
-	pulse() { this.pressT = 0.25; }
+	// a pressed button: lights up for a moment
+	pulse() { this.pressT = 0.25; this.draw(); }
 	setHover(slot) { if (slot !== this.hover) { this.hover = slot; this.draw(); } }
 	slotAt(p) {
 		if (Math.abs(p.y) > this.H / 2) return null;
 		return this.slots.find(s => Math.abs(p.x - s.cx) <= s.w / 2) || null;
 	}
 	update(dt) {
-		if (this.pressT > 0) { this.pressT = Math.max(0, this.pressT - dt); this.onDip && this.onDip(0.0025 * Math.sin(Math.PI * this.pressT / 0.25)); }
+		if (this.pressT > 0) { this.pressT = Math.max(0, this.pressT - dt); if (!this.pressT) this.draw(); }
 	}
 	dispose() {
 		for (const e of [...Object.values(this.shown), ...this.leaving]) disposeLetters(e.group);

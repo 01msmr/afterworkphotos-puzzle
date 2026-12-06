@@ -143,15 +143,10 @@ export class Box {
 		const capTop = -ART.photoY - ART.photo / 2 - ART.frame - 0.002, capBot = -hw + 0.002;
 		const caption = new ChoicePanel({ settings: by('lang', 'sound'), width: 0.176, height: capTop - capBot, em: 0.0072, inactive: 0.72, captions: true, capEm: 0.0048, align: 'center' });
 		plane(caption, (capTop + capBot) / 2);
-		// START: white text in a red disc, in the middle of the lid (it sinks when pressed)
-		const R = 0.0165, DH = 0.004;
+		// START: white text in a red disc (90 % opaque, flat like the print), in the middle of the lid
+		const R = 0.0165;
 		const start = new ChoicePanel({ settings: by('start'), width: 2 * R, height: 2 * R, em: 0.0075, align: 'center' });
-		const disc = new THREE.Group(), cyl = new THREE.Mesh(new THREE.CylinderGeometry(R * 0.98, R * 0.98, DH, 48), new THREE.MeshStandardMaterial({ color: 0xa81a24, roughness: 0.45, metalness: 0.05 }));
-		cyl.position.y = -DH / 2; cyl.castShadow = cyl.receiveShadow = true; disc.add(cyl);
-		start.group.rotation.x = Math.PI / 2; start.group.position.set(0, -DH, 0); disc.add(start.group);
-		disc.position.set(0, -0.0005, 0); this.lidObj.add(disc);
-		start.onDip = d => { disc.position.y = -0.0005 + d; };
-		this.disc = disc;
+		plane(start, 0);
 		this.ui = { header, caption, start };
 		this.panels = [header, caption, start];
 		this.syncSettings(false);
@@ -339,6 +334,6 @@ export class Box {
 		this.unpack();
 		this.root.remove(this.bodyObj, this.lidObj);
 		this.bodyObj.traverse(o => o.geometry && o.geometry.dispose()); this.lidObj.traverse(o => o.geometry && o.geometry.dispose());
-		this.mats.body.dispose(); this.mats.lid.map.dispose(); this.mats.lid.dispose(); this.mats.photo.dispose(); this.art.tex.dispose(); this.wallTex.dispose(); this.wall.material.dispose(); this.wall.geometry.dispose(); this.disc.traverse(o => o.isMesh && o.material.dispose());
+		this.mats.body.dispose(); this.mats.lid.map.dispose(); this.mats.lid.dispose(); this.mats.photo.dispose(); this.art.tex.dispose(); this.wallTex.dispose(); this.wall.material.dispose(); this.wall.geometry.dispose(); 
 	}
 }
