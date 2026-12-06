@@ -13,8 +13,8 @@ import { isValid, joint, pinchDistance } from 'puzzle/hands';
 export const L = {
 	W: 0.92, H: 0.62, rows: 3,
 	head: { y: 0.265, h: 0.07 },
-	map: { x: -0.31, y: 0.12, w: 0.26, h: 0.2 },
-	years: { x: -0.31, y: -0.06, w: 0.26, h: 0.12 },
+	map: { x: -0.31, y: -0.01, w: 0.26, h: 0.2 },
+	years: { x: -0.31, y: 0.16, w: 0.26, h: 0.12 },
 	drops: { x: -0.31, y: -0.205, w: 0.26, h: 0.15 },
 	grid: { x0: -0.15, x1: 0.44, top: 0.22, bot: -0.29 },
 	reset: { x: 0.235, w: 0.15 }, close: { x: 0.385, w: 0.1 },
