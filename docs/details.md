@@ -1,6 +1,6 @@
 # How it works
 
-Status: phases 0–5 of `PLAN.md` are built and pass the bench; the hand code has only been driven with made-up joints, **never on a Quest**. Phase 6 (finale) is built; phase 7 (polish) is open; `win.js` only does the light wave and the title.
+Status: phases 0–6 of `PLAN.md` are built and pass the bench; the hand code has only been driven with made-up joints, **never on a Quest**. Phase 6 (finale) is built; phase 7 (polish) is open;
 
 ## Decisions that differ from the first plan (2026-12-05)
 
