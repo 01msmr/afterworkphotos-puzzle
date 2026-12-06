@@ -22,7 +22,6 @@ export function createSettings({ getSize, setSize, start, sizes = [8, 12, 16] })
 export const isButton = s => s.kind === 'button';
 export const optionText = o => (typeof o.text === 'function' ? o.text() : o.text);
 
-const D = 0.35, STEP = D / 6, ease = x => 1 - Math.pow(1 - Math.min(1, Math.max(0, x)), 3);
 const INK = '#f1ebe0', MUTE = '#a9a296', GOLD = '#ffcf5a';
 
 // A row of printed options, laid out from the font's own advances. Options: em (letter height of the chosen
@@ -39,7 +38,7 @@ export class ChoicePanel {
 		this.tex = new THREE.CanvasTexture(this.cv); this.tex.colorSpace = THREE.SRGBColorSpace; this.tex.anisotropy = 4;
 		this.mesh = new THREE.Mesh(new THREE.PlaneGeometry(width, height), new THREE.MeshStandardMaterial({ map: this.tex, transparent: true, roughness: 0.9, metalness: 0 }));
 		this.mesh.position.z = 0.0004; this.group.add(this.mesh);
-		this.shown = {}; this.leaving = []; this.hover = null;
+		this.shown = {}; this.leaving = []; this.hover = null; this.pressT = 0; this.onDip = null;
 		this.enabled = () => true;          // the owner can switch it off (a panel hidden under the lid)
 		this.layout(); this.draw();
 	}
@@ -72,11 +71,9 @@ export class ChoicePanel {
 		g.textAlign = 'center';
 		for (const s of this.slots) {
 			const x = (s.cx + W / 2) * k, active = this.isActive(s), hov = this.hover === s;
-			if (isButton(s.setting)) {                 // a printed button: a gold-rimmed pill, flat (it pops in 3D when pressed)
-				const w = s.w * k * 0.96, h = this.em * 1.5 * k;
-				g.fillStyle = hov ? 'rgba(255,207,90,.34)' : 'rgba(255,207,90,.16)'; g.strokeStyle = GOLD; g.lineWidth = Math.max(2, this.em * k * 0.08);
-				g.beginPath(); g.roundRect(x - w / 2, ym - h / 2, w, h, h / 2); g.fill(); g.stroke();
-				g.fillStyle = GOLD; g.font = `700 ${Math.round(this.em * 0.8 * k)}px system-ui, sans-serif`; g.fillText(s.str, x, ym);
+			if (isButton(s.setting)) {                 // the button: white text in a red circle (a disc under it stands up in 3D)
+				g.fillStyle = hov ? '#e8333d' : '#cf2430'; g.beginPath(); g.arc(x, ym, Math.min(cv.width, cv.height) / 2 * 0.98, 0, Math.PI * 2); g.fill();
+				g.fillStyle = '#fff'; g.font = `800 ${Math.round(this.em * 1.05 * k)}px system-ui, sans-serif`; g.fillText(s.str, x, ym);
 				continue;
 			}
 			if (active && fontReady()) continue;       // the chosen one stands in 3D instead (flat gold without the font)
@@ -90,16 +87,15 @@ export class ChoicePanel {
 	// ---- the gold letters
 	_entry(slot, instant) {
 		const a = lineText(slot.str, this.em, slot.w * 0.95);
-		a.group.position.set(slot.cx, -0.365 * a.em, 0);
+		a.group.position.set(slot.cx, -0.365 * a.em, 0.0007);   // the letters stand on the print (each is already half its depth up)
 		this.group.add(a.group);
-		a.letters.forEach((L, i) => { L.delay = i * STEP; });
-		return { group: a.group, letters: a.letters, t: instant ? 99 : 0, out: false, total: (a.letters.length ? (a.letters.length - 1) * STEP : 0) + D };
+		return { group: a.group, letters: a.letters, t: 99, out: false, total: 0 };
 	}
 	_drop(e) { this.group.remove(e.group); disposeLetters(e.group); }
 	setActive(key, v, animate = true) {
 		const slot = this.slots.find(s => s.setting.key === key && s.v === v), old = this.shown[key];
 		if (!slot || (old && old.v === v)) return;
-		if (old) { if (animate) { old.out = true; old.t = 0; this.leaving.push(old); } else this._drop(old); }
+		if (old) this._drop(old);                      // the printed letters just change: no animation
 		delete this.shown[key];
 		if (fontReady()) { const e = this._entry(slot, !animate); e.v = v; this.shown[key] = e; }
 		this.draw();
@@ -112,28 +108,15 @@ export class ChoicePanel {
 		for (const e of this.leaving) this._drop(e); this.leaving = [];
 		this.sync(false);
 	}
-	// a pressed button: its letters pop in gold above the pill and go again
-	pulse(slot) {
-		if (!fontReady()) return;
-		const e = this._entry(slot, false); e.pulse = true; this.leaving.push(e);
-	}
+	// a pressed button: the disc sinks and comes back
+	pulse() { this.pressT = 0.25; }
 	setHover(slot) { if (slot !== this.hover) { this.hover = slot; this.draw(); } }
 	slotAt(p) {
 		if (Math.abs(p.y) > this.H / 2) return null;
 		return this.slots.find(s => Math.abs(p.x - s.cx) <= s.w / 2) || null;
 	}
 	update(dt) {
-		const run = (e, i) => {
-			e.t += dt;
-			for (const L of e.letters) {
-				const p = (e.t - L.delay) / D, m = L.mesh, q = ease(p);
-				if (e.out) { m.visible = p < 1; m.scale.setScalar(L.em * (1 - 0.9 * q)); m.rotation.z = L.rot - q * Math.PI * 2; L.mat.emissiveIntensity = 0.5; }
-				else { m.visible = p > 0; m.scale.setScalar(L.em * (0.1 + 0.9 * q)); m.rotation.z = L.rot + (1 - q) * Math.PI * 2; L.mat.emissiveIntensity = p < 1 ? 0.5 : 0.4 + 0.12 * Math.sin(e.t * 2.4 + i); }
-			}
-		};
-		Object.values(this.shown).forEach(run);
-		for (const e of this.leaving) { if (e.pulse && !e.out && e.t > e.total + 0.3) { e.out = true; e.t = 0; } run(e, 0); }
-		this.leaving = this.leaving.filter(e => { if (e.t > e.total && (e.out || !e.pulse)) { this._drop(e); return false; } return true; });
+		if (this.pressT > 0) { this.pressT = Math.max(0, this.pressT - dt); this.onDip && this.onDip(0.0025 * Math.sin(Math.PI * this.pressT / 0.25)); }
 	}
 	dispose() {
 		for (const e of [...Object.values(this.shown), ...this.leaving]) disposeLetters(e.group);

@@ -89,7 +89,7 @@ export class Box {
 		this.body = this._thing('body'); this.lid = this._thing('lid'); this.lid.attached = true;
 		this.full = false; this.queue = []; this.total = 0; this.local = new Map(); this.acc = 0; this.vel = new THREE.Vector3(); this._last = null;
 		this.things = [this.body, this.lid];
-		this.onEvent = null;
+		this.onEvent = null; this.onPourStart = null; this.poured = false;
 		this.panels = [];
 		this.place(new THREE.Vector3(), 0);
 	}
@@ -99,26 +99,38 @@ export class Box {
 	// along its bottom edge
 	addSettings(settings) {
 		const by = (...keys) => settings.filter(s => keys.includes(s.key));
-		const sizeAndGo = by('size', 'start'), icon = (g, k, i) => drawPiece(g, i.at('size'), i.yMid, i.em * 1.15, 'rgba(244,239,230,.92)');
-		const sizeRow = (width, height, em) => ({ settings: sizeAndGo, width, height, em, gapAfter: { size: 1.7 }, decor: icon });
-		// every setting is printed on the lid's picture side: header band (piece count, START) and caption band (language, sound)
+		const icon = (g, k, i) => drawPiece(g, i.at('size'), i.yMid, i.em * 1.15, 'rgba(244,239,230,.92)');
 		const hw = BOX.lidW / 2;
-		const plane = (panel, yc) => { panel.group.rotation.x = Math.PI / 2; panel.group.position.set(0, -0.0005, yc); this.lidObj.add(panel.group); };
-		const headTop = hw - 0.002, headBot = -ART.photoY + ART.photo / 2 + ART.frame + 0.002;      // header band between the frame's top and the lid's edge
-		const header = new ChoicePanel({ ...sizeRow(0.176, headTop - headBot, 0.0165), width: 0.176, height: headTop - headBot });
+		const plane = (panel, yc, parent = this.lidObj) => { panel.group.rotation.x = Math.PI / 2; panel.group.position.set(0, -0.0005, yc); parent.add(panel.group); };
+		// header band between the frame's top and the lid's edge: the piece count with the jigsaw-piece icon
+		const headTop = hw - 0.002, headBot = -ART.photoY + ART.photo / 2 + ART.frame + 0.002;
+		const header = new ChoicePanel({ settings: by('size'), width: 0.176, height: headTop - headBot, em: 0.0165, gapAfter: { size: 1.7 }, decor: icon, align: 'center' });
 		plane(header, (headTop + headBot) / 2);
+		// caption band below the picture: language, sound
 		const capTop = -ART.photoY - ART.photo / 2 - ART.frame - 0.002, capBot = -hw + 0.002;
 		const caption = new ChoicePanel({ settings: by('lang', 'sound'), width: 0.176, height: capTop - capBot, em: 0.0072, inactive: 0.8, captions: true, capEm: 0.0048, align: 'center' });
 		plane(caption, (capTop + capBot) / 2);
-		this.ui = { header, caption };
-		this.panels = [header, caption];
+		// START: white text in a red disc, in the middle of the lid (it sinks when pressed)
+		const R = 0.0165, DH = 0.004;
+		const start = new ChoicePanel({ settings: by('start'), width: 2 * R, height: 2 * R, em: 0.0075, align: 'center' });
+		const disc = new THREE.Group(), cyl = new THREE.Mesh(new THREE.CylinderGeometry(R * 0.98, R * 0.98, DH, 48), new THREE.MeshStandardMaterial({ color: 0xa81a24, roughness: 0.45, metalness: 0.05 }));
+		cyl.position.y = -DH / 2; cyl.castShadow = cyl.receiveShadow = true; disc.add(cyl);
+		start.group.rotation.x = Math.PI / 2; start.group.position.set(0, -DH, 0); disc.add(start.group);
+		disc.position.set(0, -0.0005, 0); this.lidObj.add(disc);
+		start.onDip = d => { disc.position.y = -0.0005 + d; };
+		this.disc = disc;
+		this.ui = { header, caption, start };
+		this.panels = [header, caption, start];
 		this.syncSettings(false);
 	}
 	syncSettings(animate = true) { this.panels.forEach(p => p.sync(animate)); }
 	refreshSettings() { this.panels.forEach(p => p.refresh()); }
 	// a new game on the same box: the pieces in again, the lid on, upright where the box stands
-	reset(board) {
+	// keepPose: the box is in a hand, being poured — only the pieces are exchanged (the chosen piece count)
+	reset(board, keepPose = false) {
 		this.unpack(); this.board = board; this.local.clear(); this.queue = [];
+		if (keepPose) { this.pack(); return; }
+		this.poured = false;
 		const p = this.body.pos, yaw = Math.atan2(-_v.set(1, 0, 0).applyQuaternion(this.body.quat).z, _v.x);
 		this.body.held = false; this.body.motion = null; this.lid.held = false;
 		this.place(new THREE.Vector3(p.x, 0, p.z), yaw); this.pack();
@@ -204,8 +216,8 @@ export class Box {
 				this.onEvent && this.onEvent('lid-on');
 				return;
 			}
-			// elsewhere: flat as it is (open side up or turned over), on the table or on the box's rim
-			const over = this.lidUp(t) < 0;
+			// elsewhere: flat, the picture up, on the table or on the box's rim
+			const over = true;                             // the picture always faces up
 			t.motion = { type: 'settle', q: over ? yawOnly(t.quat).multiply(FLIP_X) : yawOnly(t.quat), rest: this._lidRest(t, over) };
 		} else {
 			t.motion = { type: 'settle', q: yawOnly(t.quat), rest: 0 };
@@ -239,7 +251,11 @@ export class Box {
 		// velocity of the box (the pieces leave with it)
 		if (this._last) this.vel.copy(this.body.pos).sub(this._last).divideScalar(Math.max(dt, 1e-3));
 		this._last = this.body.pos.clone();
-		if (this.full && this.body.held && !this.lid.attached && this.tilt > this.pourDeg) this._pour(dt);
+		if (this.full && this.body.held && !this.lid.attached && this.tilt > this.pourDeg) {
+			// pouring starts a game too: with the chosen piece count (the owner may swap the pieces first)
+			if (!this.poured) { this.poured = true; this.onPourStart && this.onPourStart(); }
+			if (this.full) this._pour(dt);
+		}
 	}
 	_sync() {
 		const L = this.lid;
@@ -288,6 +304,6 @@ export class Box {
 		this.unpack();
 		this.root.remove(this.bodyObj, this.lidObj);
 		this.bodyObj.traverse(o => o.geometry && o.geometry.dispose()); this.lidObj.traverse(o => o.geometry && o.geometry.dispose());
-		this.mats.body.dispose(); this.mats.lid.map.dispose(); this.mats.lid.dispose(); this.mats.photo.dispose(); this.art.tex.dispose();
+		this.mats.body.dispose(); this.mats.lid.map.dispose(); this.mats.lid.dispose(); this.mats.photo.dispose(); this.art.tex.dispose(); this.disc.traverse(o => o.isMesh && o.material.dispose());
 	}
 }

@@ -487,7 +487,7 @@ await row('box: the lid is the box\'s own shape, wider so that it fits over it, 
 	assert(lb.max.y > bb.max.y && lb.min.y < 0.002, 'over the top, down to the table');
 	assert(box.lidUp() < -0.99, 'turned over: the floor, with the photo, is the top');
 });
-await row('box: grab the lid off, set it back on (snaps), set it elsewhere (rests, photo up; open side up stays open side up)', () => {
+await row('box: grab the lid off, set it back on (snaps), set it elsewhere (always rests photo up)', () => {
 	const { b, box } = mkBox();
 	const top = box.lid.pos.clone();
 	const n = box.nearest(top.clone().add(new THREE.Vector3(0, 0.002, 0)), 0.01);
@@ -497,13 +497,13 @@ await row('box: grab the lid off, set it back on (snaps), set it elsewhere (rest
 	box.lid.release(); step(b, box, 2);
 	assert(!box.lid.attached); near(box.lid.pos.y, BOX.lidH, 1e-3, 'turned over on the table'); assert(box.lid.motion === null && box.lidUp() < -0.99);
 	box.lid.grab(); box.lid.hold(new THREE.Vector3(0.5, 0.1, 0.5), new THREE.Quaternion()); box.lid.release(); step(b, box, 2);
-	near(box.lid.pos.y, 0, 1e-3, 'open side up, on its floor'); assert(box.lidUp() > 0.99);
+	near(box.lid.pos.y, BOX.lidH, 1e-3, 'thrown open side up, it still rests picture up'); assert(box.lidUp() < -0.99);
 	box.lid.grab(); box.lid.hold(top.clone().add(new THREE.Vector3(0.01, 0.02, -0.01)), new THREE.Quaternion().setFromAxisAngle(Z, 0.1).multiply(FLIP));
 	box.lid.release(); step(b, box, 1);
 	assert(box.lid.attached, 'back on'); near(box.lid.pos.distanceTo(top), 0, 1e-4, 'exactly on');
 	// open side up, over the box: it does not click on
 	box.lid.grab(); box.lid.hold(top.clone().add(new THREE.Vector3(0, 0.02, 0)), new THREE.Quaternion()); box.lid.release(); step(b, box, 1);
-	assert(!box.lid.attached, 'not that way up');
+	assert(!box.lid.attached && box.lidUp() < -0.99, 'not that way up: it lies picture up on the rim');
 });
 await row('box: the lid stays on the box when the box moves; the box can be taken with the lid on', () => {
 	const { b, box } = mkBox();
@@ -791,43 +791,40 @@ await row('settings: one list — piece count, START, language, sound — with g
 	const was = realSound.muted, snd = S.by('sound'); snd.set(false); assert(realSound.muted && snd.get() === false); snd.set(true); assert(!realSound.muted); realSound.setMuted(was);
 	assert(snd.options.map(optionText).join() === 'AN,AUS', 'localised: ' + snd.options.map(optionText));
 });
-await row('settings: options on the box — the chosen option in gold 3D letters that zoom in, the one before zooming out; hit areas by slot', () => {
+await row('settings: options on the lid — the chosen option in gold 3D letters standing on the print, unanimated; hit areas by slot', () => {
 	const { S, st } = mkSettings();
 	const p = new ChoicePanel({ settings: [S.by('size')], width: 0.15, height: 0.046, em: 0.02 });
 	assert(p.slots.length === 3 && p.slots.every(s => s.w > 0.02), 'three slots');
 	p.sync(false);
 	const cur = () => Object.values(p.shown)[0];
 	assert(cur() && cur().letters.length === 3, 'the chosen "144" is three 3D letters');
-	p.update(0); assert(cur().letters.every(L => Math.abs(L.mesh.scale.x - L.em) < 1e-9 && L.mat.metalness === 1), 'full size, gold');
+	assert(cur().letters.every(L => Math.abs(L.mesh.scale.x - L.em) < 1e-9 && L.mat.metalness === 1 && L.mesh.castShadow), 'full size at once, gold, casting a shadow');
 	const bb = new THREE.Box3().setFromObject(cur().group); assert(bb.min.z > -1e-6 && bb.max.z > 0.004, 'standing out of the surface, with depth: ' + bb.max.z.toFixed(4));
 	st.n = 16; p.setActive('size', 16, true);
-	assert(p.leaving.length === 1 && cur().letters.length === 3, 'one out, one in');
-	p.update(0.05); assert(cur().letters[0].mesh.scale.x < cur().letters[0].em * 0.8 && cur().letters[0].mesh.scale.x >= cur().letters[0].em * 0.1 - 1e-9, 'zooming in from 1/10');
-	assert(Math.abs(cur().letters[0].mesh.rotation.z - cur().letters[0].rot) > 0.5, 'turning');
-	for (let i = 0; i < 90; i++) p.update(1 / 60);
-	assert(p.leaving.length === 0 && cur().letters.every(L => Math.abs(L.mesh.scale.x - L.em) < 1e-9), 'settled');
+	assert(p.leaving.length === 0 && cur().letters.length === 3 && cur().v === 16 && cur().letters.every(L => Math.abs(L.mesh.scale.x - L.em) < 1e-9), 'changed at once, no animation');
 	const s0 = p.slots[0]; assert(p.slotAt(new THREE.Vector3(s0.cx, 0.01, 0)) === s0 && p.slotAt(new THREE.Vector3(0, 0.5, 0)) === null, 'slot hit test');
 	const all = new ChoicePanel({ settings: S, width: 0.168, height: 0.02, em: 0.0072, captions: true, align: 'center' }); assert(all.slots.length === 8 && all.slots.every(s => s.cx - s.w / 2 >= -0.084 - 1e-9 && s.cx + s.w / 2 <= 0.084 + 1e-9), 'eight slots, all inside the panel'); all.sync(false); assert(Object.keys(all.shown).length === 3, 'size, language, sound have a chosen one; the button has none');
 	p.dispose(); all.dispose();
 });
 const mkBoxS = () => { const r = mkBox(); const { S, st } = mkSettings(); r.box.addSettings(S); return { ...r, S, st }; };
-await row('settings: the box front wall and the lid\'s front wall carry the piece count and START; the lid\'s top a header band (count, START) and a caption band (language, sound), upright for the player', () => {
-	const { box } = mkBoxS(); const { header, caption } = box.ui;
+await row('settings: every setting on the lid\'s top: header (count), caption (language, sound), the red START disc in the middle; upright for the player', () => {
+	const { box } = mkBoxS(); const { header, caption, start } = box.ui;
 	box.lidObj.updateWorldMatrix(true, true);
 	const out = p => new THREE.Vector3(0, 0, 1).transformDirection(p.group.matrixWorld), up = p => new THREE.Vector3(0, 1, 0).transformDirection(p.group.matrixWorld), at = p => p.group.getWorldPosition(new THREE.Vector3());
-	assert(box.panels.length === 2, 'all settings on the lid\'s picture side, none on the walls');
-	for (const p of [header, caption]) { assert(out(p).y > 0.99, 'on the lid\'s top, facing up'); assert(up(p).z < -0.99, 'its up points away from the player: readable from the front'); }
+	assert(box.panels.length === 3, 'all settings on the lid\'s picture side, none on the walls');
+	for (const p of [header, caption, start]) { assert(out(p).y > 0.99, 'on the lid\'s top, facing up'); assert(up(p).z < -0.99, 'its up points away from the player: readable from the front'); }
 	assert(at(header).z < box.body.pos.z - 0.05 && at(caption).z > box.body.pos.z + 0.05, 'header at the far edge, caption at the player\'s');
-	assert(box.panels.every(p => Object.keys(p.shown).length), 'letters set');
-	assert(header.slots.length === 4 && header.slots.some(s => s.setting.key === 'start') && caption.slots.length === 4 && caption.caps.length === 2, 'what is where');
-	const sizeEdge = header.edges.size; assert(sizeEdge > header.slots[2].cx && sizeEdge < header.slots[3].cx, 'room for the piece icon between the numbers and START');
+	assert([header, caption].every(p => Object.keys(p.shown).length) && !Object.keys(start.shown).length, 'letters set (the disc is printed flat)');
+	assert(header.slots.length === 3 && start.slots.length === 1 && start.slots[0].setting.key === 'start' && caption.slots.length === 4 && caption.caps.length === 2, 'what is where');
+	near(at(start).x, box.body.pos.x, 1e-6); near(at(start).z, box.body.pos.z, 1e-6, 'START in the middle of the lid'); assert(at(start).y > box.body.pos.y + BOX.h + BOX.wall, 'standing up out of the lid');
+	const sizeEdge = header.edges.size; assert(sizeEdge > header.slots[2].cx, 'room for the piece icon after the numbers');
 	for (const p of box.panels) for (const s of p.slots) assert(s.cx - s.w / 2 >= -p.W / 2 - 1e-9 && s.cx + s.w / 2 <= p.W / 2 + 1e-9, 'inside its panel');
 });
 await row('settings: a fingertip touching a slot chooses it (after being away), a pinch does not, the chosen one is ignored', () => {
-	const { b, box, S, st } = mkBoxS(); const body = box.panels[0], chosen = [];
+	const { b, box, S, st } = mkBoxS(); const body = box.panels[0], startP = box.ui.start, chosen = [];
 	const B = fakeHand('left'); B.set({ at: new THREE.Vector3(0.6, 1.3, 0.6), gap: 0.05 });
 	const poker = createPoker({ hands: [B], getPanels: () => box.panels, onChoose: s => chosen.push(s.v) });
-	const slot = v => body.slots.find(s => s.v === v), go = body.slots.find(s => s.setting.key === 'start');
+	const slot = v => body.slots.find(s => s.v === v), go = startP.slots[0];
 	const tipTo = (s, z, panel = body) => { const w = panel.group.localToWorld(new THREE.Vector3(s.cx, 0, z)), d = w.sub(B.joints['index-finger-tip'].position); for (const k in B.joints) B.joints[k].position.add(d); };
 	tipTo(slot(16), 0.005 + 0.012); poker.update(0.02); assert(!chosen.length && body.hover === slot(16), 'hover only');
 	tipTo(slot(16), 0.005 - 0.001); poker.update(0.02); assert(chosen.join() === '16' && st.n === 16, 'touch chooses: ' + chosen);
@@ -839,8 +836,8 @@ await row('settings: a fingertip touching a slot chooses it (after being away), 
 	tipTo(slot(8), 0.005 - 0.001); B.joints['thumb-tip'].position.copy(B.joints['index-finger-tip'].position).add(new THREE.Vector3(0.011, 0, 0)); poker.update(0.5);
 	assert(chosen.length === 1, 'a pinch grabs, it does not press');
 	B.set({ at: new THREE.Vector3(0.6, 1.3, 0.6), gap: 0.05 });
-	tipTo(go, 0.005 + 0.02); poker.update(0.5); tipTo(go, 0.005 - 0.001); poker.update(0.5);
-	assert(st.started === 1 && body.leaving.some(e => e.pulse), 'START starts the game, its letters pop');
+	tipTo(go, 0.005 + 0.02, startP); poker.update(0.5); tipTo(go, 0.005 - 0.001, startP); poker.update(0.5);
+	assert(st.started === 1 && startP.pressT > 0, 'START starts the game, the disc sinks');
 	// the lid's caption band: language
 	const lid = box.ui.caption, en = lid.slots.find(s => s.setting.key === 'lang' && s.v === 'en');
 	B.set({ at: new THREE.Vector3(0.6, 1.3, 0.6), gap: 0.05 });
@@ -851,9 +848,17 @@ await row('settings: a new game on the same box — pieces in again, lid on, the
 	const { b, box, S, st } = mkBoxS();
 	const b2 = mkBoard(12); b2.scatter(); box.reset(b2); st.n = 12; box.syncSettings(true);
 	assert(box.full && box.queue.length === 144 && box.lid.attached && b2.pieces.every(p => p.group.boxed), 'refilled');
-	const body = box.panels[0]; assert(body.leaving.length === 1 || Object.values(body.shown)[0].v === 12, 'the choice moved');
-	step(b2, box, 2); assert(body.leaving.length === 0, 'and settled'); near(box.body.pos.z, 0.3, 1e-9, 'where it stood');
+	const body = box.panels[0]; assert(Object.values(body.shown)[0].v === 12, 'the choice moved');
+	step(b2, box, 2); near(box.body.pos.z, 0.3, 1e-9, 'where it stood');
 	box.dispose(); assert(box.panels.length === 0);
+});
+await row('box: pouring it out starts the game with the chosen piece count (no START needed)', () => {
+	const { b, box, S, st } = mkBoxS(); let started = 0;
+	box.onPourStart = () => { started++; const b2 = mkBoard(12); b2.scatter(); box.reset(b2, true); };
+	box.lid.grab(); box.lid.hold(new THREE.Vector3(0.6, 0.1, 0.6), new THREE.Quaternion()); box.lid.release();
+	box.body.grab(); tiltBox(box, 100); step(b, box, 1);
+	assert(started === 1 && box.board.N === 12 && box.full, 'the pieces were exchanged once, the box still pours');
+	step(box.board, box, 1); assert(started === 1, 'only once');
 });
 await row('finale: the summary is part of the picture\'s frame — a plane under the picture inside the same group, fading in after the title; it rises with it', () => {
 	const b = mkBoard(8); b.gather();

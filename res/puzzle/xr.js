@@ -56,6 +56,7 @@ export async function startXR({ app, fitCamera, input, onEnd }) {
 		box.pack();
 		if (app.settings) box.addSettings(app.settings);
 		box.onEvent = e => { if (e === 'lid-on' || e === 'lid-off') sound.drop(); if (e === 'empty') sound.snap(); };
+		box.onPourStart = () => { const n = app.settings[0].get(); if (n !== app.board.N) app.startGame(n); };   // pouring it out starts the game with the chosen count
 		app.box = box;
 	};
 	const apply = ({ x, y, z, yaw }) => {
@@ -111,7 +112,7 @@ export async function startXR({ app, fitCamera, input, onEnd }) {
 			if (!calibrated) return;
 			if (!app.box) { setupBox(); return; }
 			if (app.board.touched) { app.box.dispose(); app.box = null; return; }
-			app.box.reset(app.board); app.box.syncSettings();
+			const pouring = app.box.body.held && !app.box.lid.attached; app.box.reset(app.board, pouring); app.box.syncSettings();
 		},
 		end() { session.end(); },
 		hands: hs,
