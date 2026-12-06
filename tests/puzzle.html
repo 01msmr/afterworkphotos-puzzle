@@ -876,6 +876,15 @@ await row('catalog: years as a range, places as a set (none = all), newest first
 	let n = 0; const off = c.onChange(() => n++); c.togglePlace('X'); c.reset(); off(); c.reset(); assert(n === 2, 'subscribers told');
 	assert(createCatalog(ph, { X: [1, 2] }).placeList().find(p => p.place === 'X').coord[0] === 1, 'coordinates from places');
 });
+const { drawBoxCard } = await import('puzzle/boxcard');
+await row('browse: a choice is a rendered 3D box — the photo on its lid, transparent around it', () => {
+	const im = document.createElement('canvas'); im.width = im.height = 200; const g = im.getContext('2d'); g.fillStyle = '#e33'; g.fillRect(0, 0, 200, 200);
+	const c = document.createElement('canvas'); c.width = c.height = 128; drawBoxCard(c, im); const d = c.getContext('2d');
+	const px = (x, y) => d.getImageData(x, y, 1, 1).data;
+	assert(px(64, 64)[3] === 255 && px(2, 2)[3] === 0, 'a solid box in the middle, nothing in the corner');
+	let red = 0, teal = 0; const all = d.getImageData(0, 0, 128, 128).data; for (let i = 0; i < all.length; i += 4) { if (all[i + 3] < 200) continue; if (all[i] > 150 && all[i + 1] < 90) red++; else if (all[i + 2] > all[i] + 30) teal++; }
+	assert(red > 300 && teal > 800, 'the photo (red) framed by the teal print: ' + red + ' / ' + teal);
+});
 const { createBrowse2D } = await import('puzzle/browse2d');
 await row('browse (2D): the photo choice opens, lists the thumbnails, filters by years and places, picks', () => {
 	const sec = document.createElement('section'); sec.id = 'browse'; sec.hidden = true; document.body.appendChild(sec);
