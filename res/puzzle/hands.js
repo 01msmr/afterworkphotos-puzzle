@@ -68,6 +68,8 @@ export function palmFrame(h, handedness = 'right', pos = new THREE.Vector3(), qu
 	return { pos, quat, normal: y, forward: new THREE.Vector3().subVectors(mi, w).normalize() };
 }
 
+const GEAR = 'M195.1 9.5C198.1-5.3 211.2-16 226.4-16l59.8 0c15.2 0 28.3 10.7 31.3 25.5L332 79.5c14.1 6 27.3 13.7 39.3 22.8l67.8-22.5c14.4-4.8 30.2 1.2 37.8 14.4l29.9 51.8c7.6 13.2 4.9 29.8-6.5 39.9L447 233.3c.9 7.4 1.3 15 1.3 22.7s-.5 15.3-1.3 22.7l53.4 47.5c11.4 10.1 14 26.8 6.5 39.9l-29.9 51.8c-7.6 13.1-23.4 19.2-37.8 14.4l-67.8-22.5c-12.1 9.1-25.3 16.7-39.3 22.8l-14.4 69.9c-3.1 14.9-16.2 25.5-31.3 25.5l-59.8 0c-15.2 0-28.3-10.7-31.3-25.5l-14.4-69.9c-14.1-6-27.2-13.7-39.3-22.8L73.5 432.3c-14.4 4.8-30.2-1.2-37.8-14.4L5.8 366.1c-7.6-13.2-4.9-29.8 6.5-39.9l53.4-47.5c-.9-7.4-1.3-15-1.3-22.7s.5-15.3 1.3-22.7L12.3 185.8c-11.4-10.1-14-26.8-6.5-39.9L35.7 94.1c7.6-13.2 23.4-19.2 37.8-14.4l67.8 22.5c12.1-9.1 25.3-16.7 39.3-22.8L195.1 9.5zM256.3 336a80 80 0 1 0 -.6-160 80 80 0 1 0 .6 160z';   // Font Awesome Free "gear" (CC BY 4.0)
+
 // ---- the interaction -------------------------------------------------------------------------------------------------
 export function createHands({ hands, getBoard, getBox = () => null, root, scene, sound, handedness = h => h.userData && h.userData.handedness || 'right', showJoints = false }) {
 	const st = hands.map(() => ({
@@ -84,6 +86,16 @@ export function createHands({ hands, getBoard, getBox = () => null, root, scene,
 		const m = new THREE.Mesh(new THREE.SphereGeometry(0.006, 16, 12), new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.55, depthTest: false, toneMapped: false }));
 		m.renderOrder = 10; m.visible = false; scene.add(m); return m;
 	});
+	// the dial's gear: lies on the table under the turning hand and turns with the piece (Font Awesome Free "gear", CC BY 4.0)
+	const gear = (() => {
+		const cv = document.createElement('canvas'); cv.width = cv.height = 256; const g = cv.getContext('2d');
+		g.translate(8, 8); g.scale(240 / 512, 240 / 512); const path = new Path2D(GEAR);
+		g.fillStyle = 'rgba(255,207,90,.85)'; g.fill(path); g.strokeStyle = 'rgba(20,14,0,.9)'; g.lineWidth = 14; g.stroke(path);
+		const tex = new THREE.CanvasTexture(cv); tex.colorSpace = THREE.SRGBColorSpace;
+		const mesh = new THREE.Mesh(new THREE.PlaneGeometry(0.1, 0.1), new THREE.MeshBasicMaterial({ map: tex, transparent: true, depthWrite: false, toneMapped: false }));
+		mesh.rotation.x = -Math.PI / 2; mesh.renderOrder = 8;
+		const grp = new THREE.Group(); grp.add(mesh); grp.visible = false; grp.position.y = 0.004; root.add(grp); return { grp, mesh, angle: 0 };
+	})();
 	const jointMeshes = showJoints ? hands.map(() => {
 		const im = new THREE.InstancedMesh(new THREE.SphereGeometry(1, 10, 8), new THREE.MeshStandardMaterial({ color: 0xe8d8c8, roughness: 0.6 }), 25);
 		im.frustumCulled = false; im.visible = false; scene.add(im); return im;
@@ -138,7 +150,7 @@ export function createHands({ hands, getBoard, getBox = () => null, root, scene,
 			s.d = pinchDistance(h);
 			dots[i].position.copy(s.P);
 			if (!s.pinching) { if (s.d < ONSET) { if (!s.onset) s.onset = s.P.clone(); } else s.onset = null; }
-			if (!s.pinching && s.d < PINCH_ON) { s.pinching = true; startPinch(i, h, s); }
+			if (!s.pinching && s.d < PINCH_ON && !sweep.state[i].kind) { s.pinching = true; startPinch(i, h, s); }
 			else if (s.pinching && s.d > PINCH_OFF) { s.pinching = false; endPinch(s); }
 			dots[i].material.color.setHex(s.pinching ? (s.grab ? 0x7dffa8 : 0xffd27a) : 0xffffff);
 			dots[i].material.opacity = s.pinching ? 0.9 : 0.5;
@@ -157,6 +169,10 @@ export function createHands({ hands, getBoard, getBox = () => null, root, scene,
 
 		// 2. fingers on the table: a dial for the held piece, or a heap carried / spread
 		const sw = sweep.update(dt, hands.map((h, i) => ({ h, valid: st[i].valid, pinching: st[i].pinching, holding: !!st[i].grab })));
+
+		if (sw.from >= 0 && sweep.state[sw.from].c) {
+			const c = sweep.state[sw.from].c; gear.angle += sw.dial; gear.grp.position.set(c[0], 0.004, c[1]); gear.grp.rotation.y = gear.angle; gear.grp.visible = true;
+		} else gear.grp.visible = false;
 
 		// 3. what the hands do with it
 		hands.forEach((h, i) => {
@@ -220,6 +236,6 @@ export function createHands({ hands, getBoard, getBox = () => null, root, scene,
 		update, state: st,
 		get clothing() { return !!cloth; },
 		sweep,
-		dispose() { sweep.dispose(); dots.forEach(d => scene.remove(d)); jointMeshes.forEach(m => scene.remove(m)); st.forEach(endPinch); },
+		dispose() { sweep.dispose(); root.remove(gear.grp); gear.mesh.geometry.dispose(); gear.mesh.material.map.dispose(); gear.mesh.material.dispose(); dots.forEach(d => scene.remove(d)); jointMeshes.forEach(m => scene.remove(m)); st.forEach(endPinch); },
 	};
 }

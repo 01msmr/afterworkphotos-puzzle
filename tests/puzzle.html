@@ -139,16 +139,16 @@ await row('all pieces on their home spot → one group, picture continuous (won)
 });
 
 // ---------------------------------------------------------------- snapping
-await row('snap: 3 mm clicks, 5 mm does not', () => {
-	for (const [mm, ok] of [[3, true], [5, false], [0, true]]) {
+await row('snap: 4 mm clicks, 6 mm does not (the limit is 5 mm)', () => {
+	for (const [mm, ok] of [[4, true], [6, false], [0, true]]) {
 		const b = mkBoard(8);
 		place(b, 0, home(b, 0)); place(b, 1, home(b, 1).add(new THREE.Vector3(mm / 1000, 0, 0)));
 		const j = b.trySnap(b.pieces[1].group);
 		assert((j.length > 0) === ok, `${mm} mm → ${j.length}`);
 	}
 });
-await row('snap: 2° clicks, 4° does not', () => {
-	for (const [deg, ok] of [[2, true], [4, false]]) {
+await row('snap: 4° clicks, 6° does not (the limit is 5°)', () => {
+	for (const [deg, ok] of [[4, true], [6, false]]) {
 		const b = mkBoard(8);
 		place(b, 0, home(b, 0)); place(b, 1, home(b, 1), deg);
 		assert((b.trySnap(b.pieces[1].group).length > 0) === ok, deg + '°');
@@ -613,6 +613,17 @@ await row('table hands: turning the passive hand\'s fingers on the table turns t
 	const p = b.pose(b.pieces[5]).pos; near(Math.hypot(p.x - 0.006, p.z), 0, 0.012, 'about the pinch point: the piece stays where it is held');
 	for (let i = 0; i < 10; i++) { B.set({ c: [0.4, 0.2], turn: (30 - 3 * (i + 1)) * Math.PI / 180 }); api.update(1 / 72); }
 	near(yawOf(g.quat), 0, 3, 'and back');
+});
+await row('table hands: the dial is forgiving (a lifted thumb, the palm low, a thumb close to the index finger) and a gear lies under the turning hand and turns with it', () => {
+	const b = mkBoard(8); place(b, 5, new THREE.Vector3(0, T / 2, 0));
+	const A = fakeHand('right'), B = fingerHand('left'), { api, root: R } = mkHands(b, [A, B]);
+	const pinchAtPiece = gap => { A.set({ at: new THREE.Vector3(), gap }); const mid = tip(A).clone().add(A.joints['thumb-tip'].position).multiplyScalar(0.5); const sh = new THREE.Vector3(0.006, 0.004, 0).sub(mid); for (const k in A.joints) A.joints[k].position.add(sh); };
+	B.set({ c: [0.4, 0.2], palm: 0.02 }); pinchAtPiece(0.05); api.update(1 / 72); pinchAtPiece(0.002); api.update(1 / 72);
+	const g = b.pieces[5].group; assert(api.state[0].grab, 'holding');
+	for (let i = 0; i < 10; i++) { B.set({ c: [0.4, 0.2], palm: 0.02, turn: (3 * (i + 1)) * Math.PI / 180 }); B.joints['thumb-finger-tip'] && 0; B.joints['thumb-tip'].position.y += 0.015; api.update(1 / 72); }   // the thumb 1.5 cm up, the palm low (a flat hand would not dial)
+	near(yawOf(g.quat), 30, 3, 'turned although the thumb lifted and the palm was low');
+	const gear = R.children.find(o => o.children[0] && o.children[0].geometry && o.children[0].geometry.type === 'PlaneGeometry' && o.children[0].material.map && o.children[0].material.map.image && o.children[0].material.map.image.width === 256);
+	assert(gear && gear.visible, 'a gear under the turning hand'); near(gear.position.x, 0.4, 0.01); near(gear.rotation.y * 180 / Math.PI, 30, 3, 'turning with the piece');
 });
 await row('table hands: without a held piece, the same turn turns nothing', () => {
 	const b = mkBoard(8); place(b, 5, new THREE.Vector3(0.4, T / 2, 0.2));

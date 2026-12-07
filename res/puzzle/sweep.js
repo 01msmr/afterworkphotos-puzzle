@@ -13,6 +13,7 @@ import { T } from 'puzzle/piece';
 
 export const TIPS = ['thumb-tip', 'index-finger-tip', 'middle-finger-tip', 'ring-finger-tip', 'pinky-finger-tip'];
 export const TOUCH = 0.012, TOUCH_OFF = 0.02;        // a fingertip's surface within 1.2 cm of the table (hysteresis to 2 cm)
+export const DIAL_ON = 0.02, DIAL_OFF = 0.03;
 export const FLAT_PALM = 0.015, FLAT_PALM_OFF = 0.022, RAISED_PALM = 0.03;  // palm surface height: flat below, a ring above
 export const MARGIN = 0.005, SPREAD_SPEED = 0.01, OVERLAP = S * 0.88;
 
@@ -63,14 +64,18 @@ export function createSweep({ getBoard, root }) {
 			root.updateWorldMatrix(true, false); inv.copy(root.matrixWorld).invert();
 			hands.forEach((info, i) => {
 				const s = st[i], h = info.h;
-				const tips = info.valid && !info.pinching && h.joints && TIPS.every(n => h.joints[n]) && h.joints['middle-finger-metacarpal']
+				const otherHolds = hands.some((o, j) => j !== i && o.holding);   // the dial: this hand turns what the other one holds
+				const tips = info.valid && (!info.pinching || otherHolds) && h.joints && TIPS.every(n => h.joints[n]) && h.joints['middle-finger-metacarpal']
 					? TIPS.map(n => ({ p: loc(h.joints[n]), r: h.joints[n].jointRadius || 0.006 })) : null;
 				let kind = null;
 				if (tips) {
-					const lim = s.kind ? TOUCH_OFF : TOUCH;
-					if (tips.every(t => t.p.y - t.r < lim)) {
+					// as a dial it is forgiving: 2 cm (3 cm once on) from the table, one fingertip (the thumb's) may lift, the palm
+					// at any height, a thumb close to the index finger is no pinch — so that turning again and again keeps working
+					const lim = otherHolds ? (s.kind ? DIAL_OFF : DIAL_ON) : s.kind ? TOUCH_OFF : TOUCH;
+					const down = tips.filter(t => t.p.y - t.r < lim).length;
+					if (otherHolds ? down >= 4 : down === 5) {
 						const m = h.joints['middle-finger-metacarpal'], pm = loc(m).y - (m.jointRadius || 0.006);
-						kind = pm < (s.kind === 'flat' ? FLAT_PALM_OFF : FLAT_PALM) ? 'flat' : pm > RAISED_PALM ? 'circle' : (s.kind || null);
+						kind = otherHolds ? 'circle' : pm < (s.kind === 'flat' ? FLAT_PALM_OFF : FLAT_PALM) ? 'flat' : pm > RAISED_PALM ? 'circle' : (s.kind || null);
 					}
 				}
 				const entered = kind && kind !== s.kind;
@@ -91,7 +96,6 @@ export function createSweep({ getBoard, root }) {
 				s.kind = kind;
 
 				if (kind === 'circle') {
-					const otherHolds = hands.some((o, j) => j !== i && o.holding);
 					if (otherHolds) { dial += rotated; from = i; }
 					else {
 						if (entered) {                                    // take what the ring encloses

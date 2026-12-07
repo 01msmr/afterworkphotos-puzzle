@@ -6,7 +6,7 @@ import { cut, mulberry32 } from 'puzzle/cut';
 import { pieceGeometry, T } from 'puzzle/piece';
 
 export const S = 0.025;                // a piece's edge: 2.5 cm, whatever the grid
-export const SNAP_MM = 4, SNAP_DEG = 3; // where a piece clicks home
+export const SNAP_MM = 5, SNAP_DEG = 5; // where a piece clicks home
 const FLIPPED_SHARE = 0;                // loose pieces that start face down (all face up)
 const UP = new THREE.Vector3(0, 1, 0);
 

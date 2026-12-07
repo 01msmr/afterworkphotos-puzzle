@@ -109,7 +109,7 @@ Jede Phase endet mit grünem Prüfstand (`tests/puzzle.html`) und einem Eintrag 
 
 ### Phase 2 — Einrasten, Gruppen, Gewinnen, Speichern
 - Jedes Teil kennt seine Zielposition im Puzzle-Koordinatensystem. Gruppe = Menge von Teilen mit gemeinsamer Transformation.
-- Beim Loslassen von Gruppe G: für jedes Nachbarpaar (a ∈ G, b ∉ G) prüfen — beide Bildseite oben, Winkelabweichung < 3°, Lage von a in b's Koordinaten weicht < 4 mm vom Soll ab → G auf b's Gruppe ausrichten und verschmelzen. Klick-Sound + kurzes Aufleuchten der Naht.
+- Beim Loslassen von Gruppe G: für jedes Nachbarpaar (a ∈ G, b ∉ G) prüfen — beide Bildseite oben, Winkelabweichung < 5°, Lage von a in b's Koordinaten weicht < 5 mm vom Soll ab → G auf b's Gruppe ausrichten und verschmelzen. Klick-Sound + kurzes Aufleuchten der Naht.
 - Gewonnen: genau eine Gruppe.
 - `analyze.js`: Foto auf 128 px Canvas; Kantendichte (Sobel-Mittelwert) und Anteil „ruhiger“ Kacheln (Farbvarianz pro Kachel unter Schwelle). Viel Detail + wenig ruhige Flächen → 196, mittel → 100, sonst → 49. Schwellen am Bestand kalibrieren (Skript über alle Fotos, Verteilung ansehen, etwa Drittel-Aufteilung).
 - 2D-Overlay: drei Knöpfe, Vorschlag vorgewählt, Timer.
