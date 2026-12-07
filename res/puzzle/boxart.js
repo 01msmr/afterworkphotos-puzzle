@@ -39,7 +39,7 @@ function drawMiniBox(g, cx, cy, size, lying, alpha = 1, D = 4) {
 	const co = Math.cos(yaw), si = Math.sin(yaw), ct = Math.cos(tilt), st = Math.sin(tilt), X = dx / 2, Y = dy, Z = dz / 2;
 	const rot = (x, y, z) => { const x1 = x * co + z * si, z1 = -x * si + z * co; return [x1, y * ct - z1 * st, y * st + z1 * ct]; };
 	const pt = (x, y, z) => { const [a, b, c] = rot(x, y - dy / 2, z), f = D / (D - c); return [a * f, -b * f]; };
-	const faces = [[[0, 1, 0], [[-X, Y, -Z], [X, Y, -Z], [X, Y, Z], [-X, Y, Z]], lying ? 0.9 : 1],
+	const faces = [[[0, 1, 0], [[-X, Y, -Z], [X, Y, -Z], [X, Y, Z], [-X, Y, Z]], 1],
 		[[0, 0, 1], [[-X, 0, Z], [X, 0, Z], [X, Y, Z], [-X, Y, Z]], 0.9],
 		[[1, 0, 0], [[X, 0, Z], [X, 0, -Z], [X, Y, -Z], [X, Y, Z]], 0.66],
 		[[-1, 0, 0], [[-X, 0, -Z], [-X, 0, Z], [-X, Y, Z], [-X, Y, -Z]], 0.74]];
@@ -72,7 +72,7 @@ export function drawArt(c, photo = null, caption = '', placeholder = false) {
 	g.strokeRect(fx, fy, 2 * half * k, 2 * half * k);
 	if (placeholder) {   // no puzzle chosen yet: the grid of boxes, large, where the picture will be
 		const cell = ART.photo * k / 3, x0 = fx + (half - ART.photo / 2) * k, y0 = fy + (half - ART.photo / 2) * k; g.fillStyle = 'rgba(244,239,230,.96)';
-		for (let i = 0; i < 3; i++) for (let j = 0; j < 3; j++) { const cx = x0 + (i + 0.5) * cell, cy = y0 + (j + 0.5) * cell; drawMiniBox(g, cx, cy, cell * 0.8, i === 1 && j === 1, 0.66); if (i === 2 && j === 2) drawShuffle(g, cx - cell * 0.03, cy + cell * 0.03, cell * 0.4); }   // the lower right box carries a die on its front (random)
+		for (let i = 0; i < 3; i++) for (let j = 0; j < 3; j++) { const cx = x0 + (i + 0.5) * cell, cy = y0 + (j + 0.5) * cell; drawMiniBox(g, cx, cy, cell * 0.8, i === 1 && j === 1, i === 1 && j === 1 ? 0.97 : 0.66); if (i === 1 && j === 1) drawLens(g, cx, cy, cell * 0.46); if (i === 2 && j === 2) drawShuffle(g, cx - cell * 0.03, cy + cell * 0.03, cell * 0.4); }   // the lower right box carries a die on its front (random)
 	}
 	// the maker's name on top as wide as the picture; the two signs centred over the left and the right column
 	const band = fy, ym = band * 0.52, pic = 2 * half * k, fcx = fx + pic / 2, colL = fx / 2, colR = (fx + pic + c.width) / 2;
@@ -121,6 +121,11 @@ export const loadBrandFont = () => brandFont ||= new FontFace(FAMILY, `url(${new
 
 // Font Awesome Free "shuffle" (CC BY 4.0, fontawesome.com), on the lower right box: the random button
 const SHUFFLE = new Path2D('M403.8 34.4c12-5 25.7-2.2 34.9 6.9l64 64c6 6 9.4 14.1 9.4 22.6s-3.4 16.6-9.4 22.6l-64 64c-9.2 9.2-22.9 11.9-34.9 6.9s-19.8-16.6-19.8-29.6V160H352c-10.1 0-19.6 4.7-25.6 12.8L284 229.3 244 176l31.2-41.6C293.3 110.2 321.8 96 352 96h32V64c0-12.9 7.8-24.6 19.8-29.6zM164 282.7L204 336l-31.2 41.6C154.7 401.8 126.2 416 96 416H32c-17.7 0-32-14.3-32-32s14.3-32 32-32H96c10.1 0 19.6-4.7 25.6-12.8L164 282.7zm274.6 188c-9.2 9.2-22.9 11.9-34.9 6.9s-19.8-16.6-19.8-29.6V416H352c-30.2 0-58.7-14.2-76.8-38.4L121.6 172.8c-6-8.1-15.5-12.8-25.6-12.8H32c-17.7 0-32-14.3-32-32s14.3-32 32-32H96c30.2 0 58.7 14.2 76.8 38.4L326.4 339.2c6 8.1 15.5 12.8 25.6 12.8h32V320c0-12.9 7.8-24.6 19.8-29.6s25.7-2.2 34.9 6.9l64 64c6 6 9.4 14.1 9.4 22.6s-3.4 16.6-9.4 22.6l-64 64z');
+// Font Awesome Free "magnifying-glass" laid flat on the lying middle box: the choice icon
+const LENS = new Path2D('M416 208c0 45.9-14.9 88.3-40 122.7L502.6 457.4c12.5 12.5 12.5 32.8 0 45.3s-32.8 12.5-45.3 0L330.7 376c-34.4 25.2-76.8 40-122.7 40C93.1 416 0 322.9 0 208S93.1 0 208 0S416 93.1 416 208zM208 352a144 144 0 1 0 0-288 144 144 0 1 0 0 288z');
+function drawLens(g, cx, cy, size) {
+	g.save(); g.translate(cx, cy); g.transform(1, 0.12, -0.55, 0.62, 0, 0); g.scale(size / 512, size / 512); g.translate(-256, -256); g.fillStyle = '#16384f'; g.fill(LENS); g.restore();
+}
 function drawShuffle(g, cx, cy, size) {   // (name kept: the random icon)
 	g.save(); g.translate(cx - size / 2, cy - size / 2); g.scale(size / 512, size / 512); g.fillStyle = '#16384f'; g.fill(SHUFFLE); g.restore();
 }
