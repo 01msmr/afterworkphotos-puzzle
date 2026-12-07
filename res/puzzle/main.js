@@ -89,6 +89,7 @@ async function won(from) {
 	lastWin = () => ({ time: sec, N, best, record, date: dateText(photo.taken) });
 	const xr = renderer.xr.isPresenting;
 	finale = createFinale({ board: b, root, photoTex, from, getCamera: xr ? () => renderer.xr.getCamera() : null, texts: headlines(photo), record, summary: lastWin() });
+	finale.onDone = () => { if (app.xr && app.xr.afterWin) app.xr.afterWin(); };
 	fitCamera(false);
 }
 

@@ -319,8 +319,8 @@ await row('hands: grabbing keeps the offset — the piece does not jump; it foll
 	const b = mkBoard(8); place(b, 5, new THREE.Vector3(0, T / 2, 0), 20);
 	const h = fakeHand(); const { api } = mkHands(b, [h]);
 	const g = b.pieces[5].group, p0 = g.pos.clone(), q0 = g.quat.clone();
-	// pinch point 1 cm beside the piece, a little above
-	const pinchAt = new THREE.Vector3(0.018, 0.006, 0.0);
+	// pinch point 4 mm beside the piece's middle (a piece is only taken within 8 mm of its middle), a little above
+	const pinchAt = new THREE.Vector3(0.004, 0.006, 0.0);
 	// put the pinch point (mid of the two tips) at pinchAt + dx
 	const put = (dx, gap) => {
 		h.set({ at: new THREE.Vector3(0, 0.012, 0), gap });
@@ -784,7 +784,7 @@ const mkSettings = () => { const st = { n: 12, started: 0, hints: 3, hinted: 0, 
 await row('settings: one list — piece count, START, hint, end, language, sound — with get/set; the piece count is only chosen, START starts', () => {
 	const { S, st } = mkSettings();
 	assert(S.map(s => s.key).join() === 'size,start,browse,random,hint,quit,lang,sound', 'the list');
-	S.by('hint').set('hint'); S.by('quit').set('quit'); assert(st.hinted === 1 && st.quit === 1 && optionText(S.by('hint').options[0]) === 'TIPP · 3' || optionText(S.by('hint').options[0]).includes('· 3'), 'hint and end buttons, the hint shows what is left');
+	S.by('hint').set('hint'); S.by('quit').set('quit'); assert(st.quit === 0 && S.by('quit').asking(), 'quit asks first'); S.by('quit').set('quit'); assert(st.hinted === 1 && st.quit === 1 && optionText(S.by('hint').options[0]) === 'TIPP · 3' || optionText(S.by('hint').options[0]).includes('· 3'), 'hint and end buttons, the hint shows what is left');
 	assert(S.by('size').options.map(optionText).join() === '64,144,256', 'sizes shown as piece counts');
 	S.by('size').set(16); assert(st.n === 16 && S.by('size').get() === 16 && st.started === 0, 'chosen, nothing started');
 	S.by('start').set('go'); assert(st.started === 1 && S.by('start').get() === null, 'START starts');
@@ -846,7 +846,7 @@ await row('settings: a fingertip touching a slot chooses it (after being away), 
 	assert(i18n.getLang() === 'en', 'language chosen on the lid'); i18n.setLang('de');
 });
 await row('settings: the hint and end buttons on the lid are pressed by a fingertip; a disabled hint (none left) is not', () => {
-	const { box, st } = mkBoxS(); const cap = box.ui.side, chosen = [];
+	const { box, st, S } = mkBoxS(); const cap = box.ui.side, chosen = [];
 	const B = fakeHand('left'); B.set({ at: new THREE.Vector3(0.6, 1.3, 0.6), gap: 0.05 });
 	const poker = createPoker({ hands: [B], getPanels: () => box.panels, onChoose: s => chosen.push(s.setting.key) });
 	const slot = k => cap.slots.find(s => s.setting.key === k);
@@ -859,7 +859,7 @@ await row('settings: the hint and end buttons on the lid are pressed by a finger
 	{ const q = box.ui.quit, s0 = q.slots[0], w = q.group.localToWorld(new THREE.Vector3(s0.cx, s0.cy || 0, 0.025)), d0 = w.sub(B.joints['index-finger-tip'].position); B.set({ at: new THREE.Vector3(0.6, 1.3, 0.6), gap: 0.05 });
 		for (const k in B.joints) B.joints[k].position.add(q.group.localToWorld(new THREE.Vector3(s0.cx, s0.cy || 0, 0.025)).sub(B.joints['index-finger-tip'].position)); poker.update(0.5);
 		for (const k in B.joints) B.joints[k].position.add(q.group.localToWorld(new THREE.Vector3(s0.cx, 0, 0.004)).sub(B.joints['index-finger-tip'].position)); poker.update(0.5); }
-	assert(st.quit === 1, 'the round stop button ends it');
+	assert(st.quit === 0 && S.by('quit').asking(), 'the round stop button asks first (a touch)'); S.by('quit').set('quit'); assert(st.quit === 1, 'the second press ends it');
 	// the sound button flips on a touch
 	const snd = box.ui.side.slots.find(s => s.setting.key === 'sound'), was = realSound.muted;
 	B.set({ at: new THREE.Vector3(0.6, 1.3, 0.6), gap: 0.05 }); tipTo(snd, 0.025); poker.update(0.5); tipTo(snd, 0.004); poker.update(0.5);

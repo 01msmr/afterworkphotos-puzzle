@@ -52,32 +52,33 @@ const PAD = (() => { const v = typeof location !== 'undefined' && new URLSearchP
 
 export function flatHand(h, handedness = 'right') {
 	if (!isValid(h)) return null;
-	let lo = Infinity, hi = -Infinity, low = Infinity, n = 0;
+	let lo = Infinity, hi = -Infinity, n = 0; const surf = [];
 	for (const k in h.joints) {
 		if (k === 'wrist' || k.startsWith('thumb')) continue;
 		const j = h.joints[k], y = j.position.y;
-		lo = Math.min(lo, y); hi = Math.max(hi, y); low = Math.min(low, y - (j.jointRadius || 0)); n++;
+		lo = Math.min(lo, y); hi = Math.max(hi, y); surf.push(y - (j.jointRadius || 0)); n++;
 	}
 	const f = palmFrame(h, handedness);
 	if (!n || hi - lo > FLAT_RANGE || f.normal.y > -0.8) return null;
-	return { y: low - PAD, pos: f.pos.clone(), forward: f.forward };
+	surf.sort((a, b) => a - b);   // not the single lowest surface (tracking noise dips): the one at a fifth of the way up
+	return { y: surf[Math.floor(surf.length * 0.2)] - PAD, pos: f.pos.clone(), forward: f.forward };
 }
 
 // feed it every frame; `progress` runs 0 → 1, and `done` is called once with {x, y, z, yaw}
 export function createCalibrator({ hands, handedness, need = 1, done }) {
-	let t = 0, ref = null, progress = 0;
+	let t = 0, ref = null, progress = 0, ys = [];   // ys: the table height of every frame of the hold — the median is taken
 	return {
 		get progress() { return progress; },
 		update(dt) {
 			const flats = hands.map((h, i) => flatHand(h, handedness(h, i))).filter(Boolean);
-			if (flats.length < need) { t = 0; ref = null; progress = 0; return; }
+			if (flats.length < need) { t = 0; ref = null; progress = 0; ys = []; return; }
 			const c = flats.reduce((a, f) => a.add(f.pos), new THREE.Vector3()).divideScalar(flats.length);
-			if (!ref || c.distanceTo(ref) > STILL) { ref = c; t = 0; }
-			t += dt; progress = Math.min(1, t / HOLD_S);
+			if (!ref || c.distanceTo(ref) > STILL) { ref = c; t = 0; ys = []; }
+			t += dt; ys.push(flats.reduce((a, q) => a + q.y, 0) / flats.length); progress = Math.min(1, t / HOLD_S);
 			if (t >= HOLD_S) {
 				const f = flats[0], fw = flats.reduce((a, q) => a.add(q.forward), new THREE.Vector3()).setY(0).normalize();
-				const y = flats.reduce((a, q) => a + q.y, 0) / flats.length;
-				t = 0; ref = null; progress = 0;
+				ys.sort((a, b) => a - b); const y = ys[Math.floor(ys.length / 2)];
+				t = 0; ref = null; progress = 0; ys = [];
 				done({ x: c.x, y, z: c.z, yaw: Math.atan2(-fw.x, -fw.z) });
 			}
 		},

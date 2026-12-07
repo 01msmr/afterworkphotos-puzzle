@@ -12,13 +12,14 @@ import { lineText, textWidth, fontReady, disposeLetters } from 'puzzle/letters';
 import { isValid, joint, pinchDistance } from 'puzzle/hands';
 
 export function createSettings({ getSize, setSize, start, browse, random, hint, getHints = () => 0, canHint = () => true, quit, sizes = [8, 12, 16] }) {
+	let askUntil = 0;   // quit asks first: the stop button turns red with a tick for 4 s, a second press within that ends the puzzle
 	return [
 		{ key: 'size', label: 'pieceCount', options: sizes.map(n => ({ v: n, text: String(n * n) })), get: getSize, set: setSize },
 		{ key: 'start', label: 'startBtn', kind: 'button', options: [{ v: 'go', text: () => t('startBtn') }], get: () => null, set: () => start && start() },
 		{ key: 'browse', label: 'chooseBtn', kind: 'button', style: 'ghost', options: [{ v: 'browse', text: '' }], get: () => null, set: () => browse && browse() },
 		{ key: 'random', label: 'randomBtn', kind: 'button', style: 'ghost', options: [{ v: 'random', text: '' }], get: () => null, set: () => random && random() },
 		{ key: 'hint', label: 'hint', kind: 'button', style: 'pill', short: () => getHints(), options: [{ v: 'hint', text: () => `${t('hint')} · ${getHints()}` }], get: () => null, set: () => hint && hint(), disabled: () => !canHint() },
-		{ key: 'quit', label: 'quit', kind: 'button', style: 'stop', options: [{ v: 'quit', text: '' }], get: () => null, set: () => quit && quit() },
+		{ key: 'quit', label: 'quit', kind: 'button', style: 'stop', options: [{ v: 'quit', text: '' }], get: () => null, asking: () => performance.now() < askUntil, set: () => { if (performance.now() < askUntil) { askUntil = 0; quit && quit(); } else askUntil = performance.now() + 4000; } },
 		{ key: 'lang', label: 'language', kind: 'toggle', options: [{ v: 'de', text: 'DE' }, { v: 'en', text: 'EN' }], get: getLang, set: setLang },
 		{ key: 'sound', label: 'sound', kind: 'toggle', icon: 'speaker', options: [{ v: true, text: () => t('on') }, { v: false, text: () => t('off') }], get: () => !sound.muted, set: v => sound.setMuted(!v) },
 	];
@@ -120,9 +121,11 @@ export class ChoicePanel {
 			}
 			if (isButton(s.setting) && s.setting.style === 'stop') {   // quit: a small dark circle with a stop square
 				const r = Math.min(cv.width, cv.height) / 2 * 0.96;
-				g.fillStyle = hov ? 'rgba(70,70,78,.75)' : 'rgba(28,28,34,.75)'; g.strokeStyle = INK; g.lineWidth = Math.max(2, r * 0.07);
+				const ask = s.setting.asking && s.setting.asking();   // asked: red with a tick — press again to end the puzzle
+				g.fillStyle = ask ? 'rgba(207,36,48,.9)' : hov ? 'rgba(70,70,78,.75)' : 'rgba(28,28,34,.75)'; g.strokeStyle = INK; g.lineWidth = Math.max(2, r * 0.07);
 				g.beginPath(); g.arc(x, ym, r, 0, Math.PI * 2); g.fill(); g.stroke();
-				g.fillStyle = '#fff'; g.fillRect(x - r * 0.3, ym - r * 0.3, r * 0.6, r * 0.6);
+				if (ask) { g.strokeStyle = '#fff'; g.lineWidth = r * 0.2; g.lineCap = 'round'; g.lineJoin = 'round'; g.beginPath(); g.moveTo(x - r * 0.38, ym + r * 0.02); g.lineTo(x - r * 0.1, ym + r * 0.3); g.lineTo(x + r * 0.42, ym - r * 0.3); g.stroke(); }
+				else { g.fillStyle = '#fff'; g.fillRect(x - r * 0.3, ym - r * 0.3, r * 0.6, r * 0.6); }
 				continue;
 			}
 			if (isButton(s.setting) && s.setting.style === 'pill') {   // a small printed button: a light-rimmed pill with text
@@ -178,7 +181,7 @@ export class ChoicePanel {
 		return this.slots.find(s => Math.abs(p.x - s.cx) <= s.w / 2) || null;
 	}
 	update(dt) {
-		const sig = this.slots.map(s => isToggle(s.setting) ? String(s.setting.get()) + getLang() : isButton(s.setting) && s.setting.style === 'pill' ? optionText(s.o) + (s.setting.disabled && s.setting.disabled() ? 'x' : '') : '').join('|');
+		const sig = this.slots.map(s => isToggle(s.setting) ? String(s.setting.get()) + getLang() : isButton(s.setting) && s.setting.style === 'pill' ? optionText(s.o) + (s.setting.disabled && s.setting.disabled() ? 'x' : '') : s.setting.asking ? String(s.setting.asking()) : '').join('|');
 		if (sig !== this._sig) { if (this._sig !== undefined) this.layout(), this.draw(); this._sig = sig; }
 		if (this.pressT > 0) { this.pressT = Math.max(0, this.pressT - dt); if (!this.pressT) this.draw(); }
 	}

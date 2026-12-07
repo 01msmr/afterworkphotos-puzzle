@@ -2,14 +2,14 @@
 // `.joints[name] = { position, jointRadius }` in world space (hands hang off the scene, not the board).
 //   pinch   thumb tip + index tip, as a distance between SURFACES (tip centres minus both radii):
 //           closes below 0.3 cm, opens above 1.5 cm
-//   grab    the nearest piece within 1 cm of the pinch point, its whole group; the offset between hand
+//   grab    the piece whose middle is nearest, within 8 mm of the pinch point, its whole group; the offset between hand
 //           and group is kept so nothing jumps; the grab pose goes through a One-Euro filter
 //   tap     index tip touches the same piece twice within 0.4 s, no pinch → it hops and turns over
 //   cloth   both hands pinch into empty space → every piece follows, like a tablecloth
 import * as THREE from 'three';
 import { createSweep } from 'puzzle/sweep';
 
-export const PINCH_ON = 0.003, PINCH_OFF = 0.015, GRAB_R = 0.01;
+export const PINCH_ON = 0.003, PINCH_OFF = 0.015, GRAB_R = 0.01, PIECE_GRAB_R = 0.008;   // a piece is taken only near its middle (a circle of 8 mm), the box within 1 cm of its surface
 export const TAP_DOWN = 0.003, TAP_UP = 0.012, TAP_WINDOW = 0.4;
 // 0.5 for beta is nearly a no-op in metres (+0.25 Hz at 0.5 m/s): a fast hand would lag. Start at 8, tune in the headset.
 export const FILTER = { minCutoff: 1.0, beta: 8, dCutoff: 1.0 };
@@ -92,7 +92,7 @@ export function createHands({ hands, getBoard, getBox = () => null, root, scene,
 	function startPinch(i, h, s) {
 		const board = getBoard();
 		const pt = toLocal(s.P), box = getBox();
-		const np = board.nearest(pt, GRAB_R), nb = box ? box.nearest(pt, GRAB_R) : null;
+		const np = board.nearest(pt, PIECE_GRAB_R, true), nb = box ? box.nearest(pt, GRAB_R) : null;
 		if (!np && !nb) { s.empty = true; return; }
 		let thing;
 		if (nb && (!np || nb.dist < np.dist)) { thing = nb.thing; thing.grab(); }          // the box or its lid
@@ -174,7 +174,7 @@ export function createHands({ hands, getBoard, getBox = () => null, root, scene,
 				Gm.decompose(pos, quat, tmp);
 				s.grab.thing.hold(pos, quat);
 			} else if (!s.pinching) {
-				const near = board.nearest(toLocal(s.P), GRAB_R);
+				const near = board.nearest(toLocal(s.P), PIECE_GRAB_R, true);   // the one a pinch now would take
 				if (near && !hover) hover = near.piece;
 				if (!sweep.state[i].kind) tap(h, s, board, s.d);
 			}

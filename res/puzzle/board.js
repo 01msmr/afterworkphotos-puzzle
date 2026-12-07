@@ -106,18 +106,20 @@ export class Board {
 
 	// ---- picking -------------------------------------------------------------------------
 	// the piece nearest to a point (board frame), by distance to its box, the topmost on a tie
-	nearest(pt, max = 0.02) {
+	// centre: the distance to the piece's middle (a small circle round it), not to its whole body
+	nearest(pt, max = 0.02, centre = false) {
 		let best = null, bd = max;
 		for (const p of this.pieces) {
 			if (p.group.held || p.group.boxed) continue;
-			const d = this.distance(p, pt);
+			const d = this.distance(p, pt, centre);
 			if (d < bd - 1e-5 || (best && Math.abs(d - bd) < 1e-5 && p.wpos.y > best.wpos.y)) { bd = d; best = p; }
 		}
 		return best ? { piece: best, dist: bd } : null;
 	}
-	distance(p, pt) {
+	distance(p, pt, centre = false) {
 		this._gm(p.group, _m); _m2.multiplyMatrices(_m, p.rel).invert();
 		_v.copy(pt).applyMatrix4(_m2);
+		if (centre) return Math.hypot(_v.x, _v.z, Math.max(Math.abs(_v.y) - T / 2, 0));
 		const dx = Math.max(Math.abs(_v.x) - S * 0.5, 0), dz = Math.max(Math.abs(_v.z) - S * 0.5, 0), dy = Math.max(Math.abs(_v.y) - T / 2, 0);
 		return Math.hypot(dx, dy, dz);
 	}

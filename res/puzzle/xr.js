@@ -70,7 +70,9 @@ export async function startXR({ app, fitCamera, input, onEnd }) {
 	};
 	const hand = h => h.userData.handedness || 'right';
 	// first: one hand; later: both hands flat for a moment lays the table again
-	let cal = createCalibrator({ hands, handedness: hand, need: 1, done: r => { apply(r); cal = createCalibrator({ hands, handedness: hand, need: 2, done: apply }); } });
+	// later, both hands flat on the table for a second only corrects its height (and only if it is off by over 5 mm): the box and the pieces stay where they are
+	const retable = ({ y }) => { if (Math.abs(y - root.position.y) > 0.005) { root.position.y = y; sound.snap(); } };
+	let cal = createCalibrator({ hands, handedness: hand, need: 1, done: r => { apply(r); cal = createCalibrator({ hands, handedness: hand, need: 2, done: retable }); } });
 
 	// the photo choice: a wall in the air, opened by the title on the lid
 	const wall = createWall({ scene, renderer, catalog: app.catalog, onPick: p => app.pick(p), current: () => app.photo, busy: () => !!(app.box && app.box.running) });
@@ -103,6 +105,8 @@ export async function startXR({ app, fitCamera, input, onEnd }) {
 		},
 		// a new game replaces the board: the box stays where it is, filled again — its piece-count
 		// buttons then show the new choice (a restored game has no box)
+		// the win's animation is over: the box comes back, lid on, so START / another puzzle / random can be reached
+		afterWin() { if (app.box && app.board) app.box.home(new THREE.Vector3(0, 0, app.board.size / 2 + 0.16)); },
 		beforeNewGame() {},
 		afterNewGame() {
 			if (!calibrated) return;

@@ -97,8 +97,10 @@ export class Box {
 		const side = new ChoicePanel({ settings: by('hint', 'lang', 'sound'), width: mR - 0.006, height: 2 * half - 0.004, em: 0.0055, vertical: true, round: true });
 		plane(side, -ART.photoY, this.lidObj, (ART.photoX + half + hw) / 2);
 		// the printed title is a button too (invisible, a gold underline when touched): opens the puzzle choice
-		const band = hw + ART.photoY - half, browse = new ChoicePanel({ settings: by('browse'), width: 0.13, height: band * 0.8, em: 0.0075 });
-		plane(browse, hw - band * 0.52, this.lidObj, 0);
+		// the sign before it counts too, and the area is a little larger than the print: from the sign's left edge to the title's end
+		const band = hw + ART.photoY - half, xL = (-hw + ART.photoX - half) / 2, bl = xL - 0.016, br = ART.photoX + half + 0.004;
+		const browse = new ChoicePanel({ settings: by('browse'), width: br - bl, height: band * 1.0, em: 0.0075 });
+		plane(browse, hw - band * 0.5, this.lidObj, (bl + br) / 2);
 		// before a puzzle is chosen the picture's place is the button
 		const browsePic = new ChoicePanel({ settings: by('browse'), width: ART.photo, height: ART.photo, em: 0.0075 });
 		plane(browsePic, -ART.photoY, this.lidObj, ART.photoX); browsePic.enabled = () => this.asking;
@@ -151,6 +153,8 @@ export class Box {
 		};
 		return t;
 	}
+	// after a win: the box (empty) back in front of the player, the lid on — the buttons are then where they can be reached
+	home(pos) { this.body.held = false; this.body.motion = null; this.lid.held = false; this.lid.motion = null; this.place(pos, 0); }
 	place(pos, yaw) { // the box on the table, its lid on
 		this.body.pos.copy(pos); this.body.quat.setFromAxisAngle(UP, yaw);
 		this.lid.attached = true; this.lid.motion = null;
