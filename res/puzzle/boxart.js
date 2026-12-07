@@ -72,7 +72,7 @@ export function drawArt(c, photo = null, caption = '', placeholder = false) {
 	g.strokeRect(fx, fy, 2 * half * k, 2 * half * k);
 	if (placeholder) {   // no puzzle chosen yet: the grid of boxes, large, where the picture will be
 		const cell = ART.photo * k / 3, x0 = fx + (half - ART.photo / 2) * k, y0 = fy + (half - ART.photo / 2) * k; g.fillStyle = 'rgba(244,239,230,.96)';
-		for (let i = 0; i < 3; i++) for (let j = 0; j < 3; j++) { const cx = x0 + (i + 0.5) * cell, cy = y0 + (j + 0.5) * cell; drawMiniBox(g, cx, cy, cell * 0.8, i === 1 && j === 1, 0.66); if (i === 2 && j === 2) drawDie(g, cx - cell * 0.03, cy + cell * 0.03, cell * 0.42); }   // the lower right box carries a die on its front (random)
+		for (let i = 0; i < 3; i++) for (let j = 0; j < 3; j++) { const cx = x0 + (i + 0.5) * cell, cy = y0 + (j + 0.5) * cell; drawMiniBox(g, cx, cy, cell * 0.8, i === 1 && j === 1, 0.66); if (i === 2 && j === 2) drawShuffle(g, cx - cell * 0.03, cy + cell * 0.03, cell * 0.4); }   // the lower right box carries a die on its front (random)
 	}
 	// the maker's name on top as wide as the picture; the two signs centred over the left and the right column
 	const band = fy, ym = band * 0.52, pic = 2 * half * k, fcx = fx + pic / 2, colL = fx / 2, colR = (fx + pic + c.width) / 2;
@@ -119,18 +119,8 @@ let brandFont = null;
 export const loadBrandFont = () => brandFont ||= new FontFace(FAMILY, `url(${new URL('brand.woff' + new URL(import.meta.url).search, import.meta.url)})`, { weight: '700' })
 	.load().then(f => { document.fonts.add(f); return f; });
 
-// a die turned in space (three faces: 5 on top, 3 left, 2 right): the random button on the lower right box
-function drawDie(g, cx, cy, size) {
-	const u = [0.43 * size, 0.25 * size], v = [-0.43 * size, 0.25 * size], w = [0, 0.5 * size], T = [cx, cy - 0.5 * size];
-	const faces = [[T, u, v, '#fbf7ef', [[.25, .25], [.75, .25], [.5, .5], [.25, .75], [.75, .75]]],
-		[[T[0] + v[0], T[1] + v[1]], u, w, '#dcd5c6', [[.25, .25], [.5, .5], [.75, .75]]],
-		[[T[0] + u[0], T[1] + u[1]], v, w, '#bdb5a3', [[.3, .3], [.7, .7]]]];
-	g.save();
-	for (const [o, a, b, col, pips] of faces) {
-		g.save(); g.transform(a[0], a[1], b[0], b[1], o[0], o[1]);
-		g.fillStyle = col; g.fillRect(0, 0, 1, 1); g.strokeStyle = 'rgba(0,0,0,.25)'; g.lineWidth = 0.03; g.strokeRect(0, 0, 1, 1);
-		g.fillStyle = '#16384f'; for (const [x, y] of pips) { g.beginPath(); g.arc(x, y, 0.1, 0, 7); g.fill(); }
-		g.restore();
-	}
-	g.restore();
+// Font Awesome Free "shuffle" (CC BY 4.0, fontawesome.com), on the lower right box: the random button
+const SHUFFLE = new Path2D('M403.8 34.4c12-5 25.7-2.2 34.9 6.9l64 64c6 6 9.4 14.1 9.4 22.6s-3.4 16.6-9.4 22.6l-64 64c-9.2 9.2-22.9 11.9-34.9 6.9s-19.8-16.6-19.8-29.6V160H352c-10.1 0-19.6 4.7-25.6 12.8L284 229.3 244 176l31.2-41.6C293.3 110.2 321.8 96 352 96h32V64c0-12.9 7.8-24.6 19.8-29.6zM164 282.7L204 336l-31.2 41.6C154.7 401.8 126.2 416 96 416H32c-17.7 0-32-14.3-32-32s14.3-32 32-32H96c10.1 0 19.6-4.7 25.6-12.8L164 282.7zm274.6 188c-9.2 9.2-22.9 11.9-34.9 6.9s-19.8-16.6-19.8-29.6V416H352c-30.2 0-58.7-14.2-76.8-38.4L121.6 172.8c-6-8.1-15.5-12.8-25.6-12.8H32c-17.7 0-32-14.3-32-32s14.3-32 32-32H96c30.2 0 58.7 14.2 76.8 38.4L326.4 339.2c6 8.1 15.5 12.8 25.6 12.8h32V320c0-12.9 7.8-24.6 19.8-29.6s25.7-2.2 34.9 6.9l64 64c6 6 9.4 14.1 9.4 22.6s-3.4 16.6-9.4 22.6l-64 64z');
+function drawShuffle(g, cx, cy, size) {   // (name kept: the random icon)
+	g.save(); g.translate(cx - size / 2, cy - size / 2); g.scale(size / 512, size / 512); g.fillStyle = '#16384f'; g.fill(SHUFFLE); g.restore();
 }
