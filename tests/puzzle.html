@@ -709,7 +709,7 @@ await row('finale: gold 3D capitals — the title on one arc, or two for a long 
 	const zs = ['I', 'W', 'O', 'E'].map(ch => lineText(ch, 0.1).letters[0].mesh).map(m => new THREE.Box3().setFromObject(m).getSize(new THREE.Vector3()).z);
 	const hw = new THREE.Box3().setFromObject(lineText('H', 0.1).letters[0].mesh).getSize(new THREE.Vector3()).x;
 	assert(zs.every(z => Math.abs(z - zs[0]) < 1e-9) && Math.abs(zs[0] - depthEm() * 0.1) < 1e-6, 'every letter is equally deep: ' + zs);
-	near(zs[0] / hw, 1 / 2.2, 0.03, '0.45 of the standard (H) width');
+	near(zs[0] / hw, 1 / 1.7, 0.03, '0.6 of the standard (H) width');
 	const b = mkBoard(8); b.gather();
 	const F = createFinale({ board: b, root: b.root, photoTex: new THREE.Texture(), from: 0, getCamera: null, texts: h });
 	assert(F.letters.length === 13, 'the title letters (the place is plain): ' + F.letters.length);
