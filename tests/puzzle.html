@@ -419,7 +419,7 @@ await row('table: a flat palm held still for 1 s sets the table (mean joint heig
 	assert(!got, 'not before a second'); assert(cal.progress > 0.5);
 	for (let i = 0; i < 30; i++) cal.update(1 / 72);
 	assert(got, 'done');
-	near(got.y, 0.74 - 0.0058 - 0.01, 0.002, 'height: the lowest joint surface minus 1 cm'); near(got.x, 0.3, 1e-6); near(got.z, -0.5, 1e-6);
+	near(got.y, 0.74 - 0.0058 - 0.0033, 0.002, 'height: the lowest joint surface minus the pad (0.33 cm)'); near(got.x, 0.3, 1e-6); near(got.z, -0.5, 1e-6);
 	near(got.yaw, 0, 1e-3, 'fingers away = −z = yaw 0');
 });
 await row('table: not a flat hand (one finger joint 3 cm up), not a moving hand → no calibration', () => {

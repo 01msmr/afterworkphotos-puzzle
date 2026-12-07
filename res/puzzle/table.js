@@ -47,8 +47,8 @@ export function createTable(root) {
 // Its orientation is the way the fingers point.
 export const FLAT_RANGE = 0.02, HOLD_S = 1, STILL = 0.012;
 // The hand-tracking floats: a hand flat on the table was measured 2–3 cm too high on the Quest. The table is the lowest
-// joint surface of the flat hand, minus this much more (default 1 cm; `?pad=<cm>` in the URL to tune it in the headset).
-const PAD = (() => { const v = typeof location !== 'undefined' && new URLSearchParams(location.search).get('pad'); return v !== null && v !== false && isFinite(parseFloat(v)) ? parseFloat(v) / 100 : 0.01; })();
+// joint surface of the flat hand, minus this much more (default 0.33 cm; `?pad=<cm>` in the URL to tune it in the headset).
+const PAD = (() => { const v = typeof location !== 'undefined' && new URLSearchParams(location.search).get('pad'), n = v ? parseFloat(v.replace(',', '.')) : NaN; return isFinite(n) ? n / 100 : 0.0033; })();   // 0,33 and 0.33 both read
 
 export function flatHand(h, handedness = 'right') {
 	if (!isValid(h)) return null;
