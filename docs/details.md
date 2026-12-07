@@ -127,3 +127,4 @@ German and English. `?lang=` wins, else the last choice (`localStorage` `awp-puz
 - **After a win** the box comes home (`Box.home`, in front of the player, lid on) when the animation is over: START / another puzzle (the middle box) / random (the shuffle box) can be reached.
 - **Quit** asks: the stop disc turns red with a tick for 4 s, a second press ends the puzzle. The title and the 3 × 3 sign in front of it are one larger hit area.
 - The win's texts are all gold (dark outline), no panels.
+- **The win's picture in the headset** floats 1 m ahead at eye height but never lets its summary (1.1 widths below its middle) sink below 12 cm over the table: with low eyes (seated) it gets smaller (down to 30 cm wide) and then higher.

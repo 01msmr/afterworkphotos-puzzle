@@ -174,12 +174,14 @@ export function createFinale({ board, root, photoTex, from, getCamera, texts = n
 					cam.getWorldPosition(wp); fwd.applyQuaternion(cam.getWorldQuaternion(new THREE.Quaternion())); fwd.y = 0;
 					if (fwd.lengthSq() < 1e-6) fwd.set(0, 0, -1); fwd.normalize();
 					const pos = root.worldToLocal(wp.clone().addScaledVector(fwd, DIST));
+					// the summary hangs 1.1 widths below the picture's middle: never into the table — smaller (not under 30 cm), and then higher, if the eyes are low (seated)
+					const wide = Math.min(SHOW_W, Math.max(0.3, (pos.y - 0.12) / F.bottomExtent)); pos.y = Math.max(pos.y, 0.12 + F.bottomExtent * wide);
 					const m = new THREE.Matrix4().lookAt(pos, root.worldToLocal(wp.clone()), new THREE.Vector3(0, 1, 0));
 					// the plane's front is its +y, its picture-top its −z: stand it up so +y faces the player, −z points up
 					const X = new THREE.Vector3(), Y = new THREE.Vector3(), Z = new THREE.Vector3();
 					m.extractBasis(X, Y, Z);
 					const face = new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().makeBasis(X.negate(), Z.negate(), Y.negate()));
-					F.target = { pos, quat: face, scale: SHOW_W / size };
+					F.target = { pos, quat: face, scale: wide / size };
 				} else finish();
 			}
 			return;

@@ -691,6 +691,12 @@ await row('finale: in the headset the picture rises, stands up, and floats 1 m i
 	const nrm = new THREE.Vector3(0, 1, 0).applyQuaternion(F.show.quaternion), top = new THREE.Vector3(0, 0, -1).applyQuaternion(F.show.quaternion);
 	assert(nrm.dot(cam.position.clone().sub(F.show.position).normalize()) > 0.99, 'faces the player');
 	assert(top.y > 0.99, 'upright'); near(F.show.scale.x * b.size, 0.7, 1e-6, '70 cm wide');
+	// low eyes (seated: 45 cm over the table): smaller and higher, so that the summary below stays above the table
+	const c2 = new THREE.PerspectiveCamera(); c2.position.set(0, 0.45, 1); c2.updateMatrixWorld(true);
+	const b2 = mkBoard(8); b2.gather(); const F2 = createFinale({ board: b2, root: b2.root, photoTex: new THREE.Texture(), from: 0, getCamera: () => c2 });
+	for (let i = 0; i < 200; i++) F2.update(1 / 60);
+	const w2 = F2.show.scale.x * b2.size; assert(w2 < 0.7 && w2 >= 0.3 - 1e-6, 'smaller: ' + w2.toFixed(2));
+	assert(F2.show.position.y - F2.bottomExtent * w2 >= 0.12 - 1e-6, 'its lowest part is 12 cm over the table: ' + (F2.show.position.y - F2.bottomExtent * w2).toFixed(2));
 });
 
 await row('finale: gold 3D capitals — the title on one arc, or two for a long title; the place straight above the picture; nothing over the picture', async () => {
