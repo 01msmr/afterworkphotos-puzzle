@@ -21,13 +21,12 @@ export function paintField(g, W, H, step) {
 	}
 }
 // the symbolic jigsaw piece, gold: turned in space (a shear, a squash and a rotation), with a thin edge and a gentle shading
-export function drawPiece3D(g, cx, cy, size, rot = -0.4, { knob = 1, label = '' } = {}) {   // label: a number printed on the piece, in its perspective
+export function drawPiece3D(g, cx, cy, size, rot = -0.4) {
 	const depth = size * 0.045, L = size * 0.74;
 	const layer = (dx, dy, fill) => {
 		g.save(); g.translate(cx + dx, cy + dy); g.transform(1, 0.1, -0.3, 0.88, 0, 0); g.rotate(rot);
 		if (typeof fill === 'function') fill = fill(g);
-		drawPiece(g, 0, 0, size, fill, knob);
-		if (label && dx === 0) { g.fillStyle = '#10293a'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.font = '800 100px system-ui, sans-serif'; const fs = Math.min(100 * L * 0.74 / g.measureText(label).width, L * 0.55); g.font = `800 ${Math.round(fs)}px system-ui, sans-serif`; g.fillText(label, 0, -L * 0.04 + fs * 0.04); }   // as large as the body takes, a hair from its edge
+		drawPiece(g, 0, 0, size, fill);
 		g.restore();
 	};
 	for (let i = 3; i >= 1; i--) layer(depth * 0.5 * i / 3, depth * i / 3, i > 1 ? '#a8730f' : '#c48a16');
