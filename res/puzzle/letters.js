@@ -6,11 +6,11 @@ import * as THREE from 'three';
 
 let font = null, loading = null;
 export const loadFont = () => loading ||= fetch(new URL('font.json' + new URL(import.meta.url).search, import.meta.url))
-	.then(r => r.json()).then(j => { font = j; depth = stdWidth() / 3; return j; });
+	.then(r => r.json()).then(j => { font = j; depth = stdWidth() / 2.2; return j; });
 export const fontReady = () => font;
 
 const BEVEL = 0.02, geos = new Map();   // in em
-// every letter is as deep as a third of the standard width — an H's — so the depth is the same for all
+// every letter is as deep as 0.45 of the standard width — an H's — so the depth is the same for all
 let depth = 0;
 export const depthEm = () => depth;
 function stdWidth() {
