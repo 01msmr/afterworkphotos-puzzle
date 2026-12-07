@@ -39,7 +39,7 @@ function drawMiniBox(g, cx, cy, size, lying, alpha = 1, D = 4) {
 	const co = Math.cos(yaw), si = Math.sin(yaw), ct = Math.cos(tilt), st = Math.sin(tilt), X = dx / 2, Y = dy, Z = dz / 2;
 	const rot = (x, y, z) => { const x1 = x * co + z * si, z1 = -x * si + z * co; return [x1, y * ct - z1 * st, y * st + z1 * ct]; };
 	const pt = (x, y, z) => { const [a, b, c] = rot(x, y - dy / 2, z), f = D / (D - c); return [a * f, -b * f]; };
-	const faces = [[[0, 1, 0], [[-X, Y, -Z], [X, Y, -Z], [X, Y, Z], [-X, Y, Z]], 1],
+	const faces = [[[0, 1, 0], [[-X, Y, -Z], [X, Y, -Z], [X, Y, Z], [-X, Y, Z]], lying ? 0.9 : 1],
 		[[0, 0, 1], [[-X, 0, Z], [X, 0, Z], [X, Y, Z], [-X, Y, Z]], 0.9],
 		[[1, 0, 0], [[X, 0, Z], [X, 0, -Z], [X, Y, -Z], [X, Y, Z]], 0.66],
 		[[-1, 0, 0], [[-X, 0, -Z], [-X, 0, Z], [-X, Y, Z], [-X, Y, -Z]], 0.74]];
