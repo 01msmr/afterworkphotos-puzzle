@@ -139,8 +139,8 @@ export class ChoicePanel {
 				continue;
 			}
 			if (active && s.setting.badge) {   // the chosen value: a big gold puzzle piece with the number in it (no 3D letters)
-				const sz = Math.min(this.W * 0.92, (s.h || this.H) * 1.6) * k; g.globalAlpha = 1;
-				drawPiece3D(g, x, ym, sz, -0.2, { knob: 0.5, label: s.str });   // the number is printed in the piece's own perspective
+				const sz = Math.min(this.W * 1.0, (s.h || this.H) * 1.9) * k; g.globalAlpha = 1;
+				drawPiece3D(g, x, ym, sz, -0.2, { label: s.str });   // the number is printed in the piece's own perspective
 				continue;
 			}
 			if (active && fontReady()) continue;       // the chosen one stands in 3D instead (flat gold without the font)
