@@ -793,7 +793,7 @@ await row('settings: one list — piece count, START, hint, end, language, sound
 });
 await row('settings: options on the lid — the chosen option in gold 3D letters standing on the print, unanimated; hit areas by slot', () => {
 	const { S, st } = mkSettings();
-	const p = new ChoicePanel({ settings: [S.by('size')], width: 0.15, height: 0.046, em: 0.02 });
+	const plain = { ...S.by('size'), badge: undefined }, p = new ChoicePanel({ settings: [plain], width: 0.15, height: 0.046, em: 0.02 });   // a setting without the piece badge: gold 3D letters
 	assert(p.slots.length === 3 && p.slots.every(s => s.w > 0.02), 'three slots');
 	p.sync(false);
 	const cur = () => Object.values(p.shown)[0];
@@ -803,7 +803,7 @@ await row('settings: options on the lid — the chosen option in gold 3D letters
 	st.n = 16; p.setActive('size', 16, true);
 	assert(p.leaving.length === 0 && cur().letters.length === 3 && cur().v === 16 && cur().letters.every(L => Math.abs(L.mesh.scale.x - L.em) < 1e-9), 'changed at once, no animation');
 	const s0 = p.slots[0]; assert(p.slotAt(new THREE.Vector3(s0.cx, 0.01, 0)) === s0 && p.slotAt(new THREE.Vector3(0, 0.5, 0)) === null, 'slot hit test');
-	const all = new ChoicePanel({ settings: S, width: 0.168, height: 0.02, em: 0.0072, captions: true, align: 'center' }); assert(all.slots.length === 10 && all.slots.every(s => s.cx - s.w / 2 >= -0.084 - 1e-9 && s.cx + s.w / 2 <= 0.084 + 1e-9), 'ten slots (the dual options are one button each), all inside the panel'); all.sync(false); assert(Object.keys(all.shown).length === 1, 'only the piece count has a chosen one in 3D; buttons and toggles none');
+	const all = new ChoicePanel({ settings: S, width: 0.168, height: 0.02, em: 0.0072, captions: true, align: 'center' }); assert(all.slots.length === 10 && all.slots.every(s => s.cx - s.w / 2 >= -0.084 - 1e-9 && s.cx + s.w / 2 <= 0.084 + 1e-9), 'ten slots (the dual options are one button each), all inside the panel'); all.sync(false); assert(Object.keys(all.shown).length === 0, 'no 3D letters at all: the piece count is a printed piece badge; buttons and toggles none');
 	p.dispose(); all.dispose();
 });
 const mkBoxS = () => { const r = mkBox(); const { S, st } = mkSettings(); r.box.addSettings(S); return { ...r, S, st }; };
@@ -814,7 +814,7 @@ await row('settings: every setting on the lid\'s top: count under the picture, h
 	assert(box.panels.length === 7, 'all settings on the lid\'s picture side, none on the walls');
 	for (const p of [count, side, start]) { assert(out(p).y > 0.99, 'on the lid\'s top, facing up'); assert(up(p).z < -0.99, 'its up points away from the player: readable from the front'); }
 	assert(at(count).x < box.body.pos.x - 0.04 && at(side).x > box.body.pos.x + 0.04, 'the count at the left edge of the picture, the round buttons at the right');
-	assert(Object.keys(count.shown).length === 1 && ![side, start].some(p => Object.keys(p.shown).length), 'gold letters only for the piece count; the buttons are printed flat');
+	assert(!Object.keys(count.shown).length && ![side, start].some(p => Object.keys(p.shown).length) && count.settings[0].badge === 'piece', 'the chosen piece count is a gold piece with the number in it (printed), no 3D letters; the buttons are printed flat');
 	assert(count.vertical && count.slots.length === 3 && count.slots[0].cy > count.slots[1].cy && count.slots[1].cy > count.slots[2].cy && side.vertical && side.round && side.slots.length === 3 && side.slots[0].cy > side.slots[1].cy && side.slots[1].cy > side.slots[2].cy && side.slots[0].setting.key === 'hint' && side.slots.filter(s => s.setting.kind === 'toggle').length === 2 && start.slots.length === 1 && box.ui.quit.slots.length === 1, 'what is where');
 	assert(box.ui.random.slots.length === 1 && !box.asking, 'the die (random) and the picture are only asked for when needed'); box.chosen = false; assert(box.asking, 'nothing chosen'); box.chosen = true; box.board.won = true; assert(box.asking, 'a game won'); box.board.won = false;
 	assert(at(start).x > box.body.pos.x + 0.05 && at(start).z > box.body.pos.z + 0.05, 'START in the lid\'s corner at the player\'s right'); near(at(start).x, at(box.ui.quit).x, 1e-6); near(at(start).z, at(box.ui.quit).z, 1e-6, 'stop in the same place'); near(start.W, box.ui.quit.W, 1e-9, 'same size'); assert(at(start).y > box.body.pos.y + BOX.h + BOX.wall, 'flat on the lid');
@@ -984,7 +984,7 @@ await row('settings: a new game on the same box — pieces in again, lid on, the
 	const { b, box, S, st } = mkBoxS();
 	const b2 = mkBoard(12); b2.scatter(); box.reset(b2); st.n = 12; box.syncSettings(true);
 	assert(box.full && box.queue.length === 144 && box.lid.attached && b2.pieces.every(p => p.group.boxed), 'refilled');
-	const body = box.panels[0]; assert(Object.values(body.shown)[0].v === 12, 'the choice moved');
+	const body = box.panels[0]; assert(body.slots.find(s => body.isActive(s)).v === 12, 'the choice moved');
 	step(b2, box, 2); near(box.body.pos.z, 0.3, 1e-9, 'where it stood');
 	box.dispose(); assert(box.panels.length === 0);
 });

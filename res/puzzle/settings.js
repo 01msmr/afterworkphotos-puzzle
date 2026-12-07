@@ -9,11 +9,12 @@ import * as THREE from 'three';
 import { t, getLang, setLang } from 'puzzle/i18n';
 import { sound } from 'puzzle/sound';
 import { lineText, textWidth, fontReady, disposeLetters } from 'puzzle/letters';
+import { drawPiece3D } from 'puzzle/boxart';
 import { isValid, joint, pinchDistance } from 'puzzle/hands';
 
 export function createSettings({ getSize, setSize, start, browse, random, hint, getHints = () => 0, canHint = () => true, quit, sizes = [8, 12, 16] }) {
 	return [
-		{ key: 'size', label: 'pieceCount', options: sizes.map(n => ({ v: n, text: String(n * n) })), get: getSize, set: setSize },
+		{ key: 'size', label: 'pieceCount', badge: 'piece', options: sizes.map(n => ({ v: n, text: String(n * n) })), get: getSize, set: setSize },
 		{ key: 'start', label: 'startBtn', kind: 'button', options: [{ v: 'go', text: () => t('startBtn') }], get: () => null, set: () => start && start() },
 		{ key: 'browse', label: 'chooseBtn', kind: 'button', style: 'ghost', options: [{ v: 'browse', text: '' }], get: () => null, set: () => browse && browse() },
 		{ key: 'random', label: 'randomBtn', kind: 'button', style: 'ghost', options: [{ v: 'random', text: '' }], get: () => null, set: () => random && random() },
@@ -137,6 +138,11 @@ export class ChoicePanel {
 				g.fillStyle = '#fff'; g.font = `800 ${Math.round(this.em * 1.05 * k)}px system-ui, sans-serif`; g.fillText(s.str, x, ym);
 				continue;
 			}
+			if (active && s.setting.badge) {   // the chosen value: a big gold puzzle piece with the number in it (no 3D letters)
+				const sz = Math.min(this.W * 0.92, (s.h || this.H) * 1.6) * k; drawPiece3D(g, x, ym, sz, 0);
+				g.fillStyle = '#16384f'; g.globalAlpha = 1; g.font = `800 ${Math.round(sz * 0.3)}px system-ui, sans-serif`; g.fillText(s.str, x + sz * 0.02, ym + sz * 0.02);
+				continue;
+			}
 			if (active && fontReady()) continue;       // the chosen one stands in 3D instead (flat gold without the font)
 			g.fillStyle = active ? GOLD : hov ? INK : MUTE; g.globalAlpha = active ? 1 : hov ? 1 : 0.92;   // the others: smaller, lighter, dim grey — only a hover lifts them
 			g.font = `${active ? 700 : 500} ${Math.round(this.em * (active ? 1 : this.inactive) * k)}px system-ui, sans-serif`; g.fillText(s.str, x, ym);
@@ -158,7 +164,7 @@ export class ChoicePanel {
 		if (!slot || (old && old.v === v)) return;
 		if (old) this._drop(old);                      // the printed letters just change: no animation
 		delete this.shown[key];
-		if (fontReady()) { const e = this._entry(slot, !animate); e.v = v; this.shown[key] = e; }
+		if (fontReady() && !slot.setting.badge) { const e = this._entry(slot, !animate); e.v = v; this.shown[key] = e; }
 		this.draw();
 	}
 	sync(animate = true) { for (const s of this.settings) if (!isToggle(s)) this.setActive(s.key, s.get(), animate); this.draw(); }
