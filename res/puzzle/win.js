@@ -37,14 +37,14 @@ export function winWave(board, fromIdx) {
 export function summaryTexture(info, tex = null) {
 	const W = 1300, H = 420, c = tex ? tex.image : document.createElement('canvas');
 	c.width = W; c.height = H;
-	const g = c.getContext('2d'), gold = '#ffcf5a', ink = '#f4efe6', mute = '#d3cdc1';
+	const g = c.getContext('2d'), gold = '#ffcf5a', ink = '#ffe29a', mute = '#f0c866';
 	g.clearRect(0, 0, W, H); g.textAlign = 'center'; g.lineJoin = 'round';
 	const text = (s, x, y, font, fill) => {
-		g.font = font; g.strokeStyle = 'rgba(8,8,10,.75)'; g.lineWidth = 10; g.strokeText(s, x, y); g.fillStyle = fill; g.fillText(s, x, y);
+		g.font = font; g.strokeStyle = 'rgba(8,8,10,.9)'; g.lineWidth = 14; g.strokeText(s, x, y); g.fillStyle = fill; g.fillText(s, x, y);
 	};
-	text(timeText(info.time), W / 2, 140, '700 150px system-ui, sans-serif', info.record ? gold : ink);
-	text(info.date, W / 2, 200, '400 40px system-ui, sans-serif', mute);
-	text(t('fastest').toUpperCase(), W / 2, 262, '600 30px system-ui, sans-serif', mute);
+	text(timeText(info.time), W / 2, 130, '700 150px system-ui, sans-serif', info.record ? gold : ink);
+	text(info.date, W / 2, 192, '400 40px system-ui, sans-serif', mute);
+	text(t('fastest').toUpperCase(), W / 2, 258, '600 30px system-ui, sans-serif', mute);
 	bestRows(info.best, info.N).forEach((r, i) => {
 		const x = 260 + i * 390, fill = r.mine ? gold : ink;
 		text(`${r.pieces} ${t('pieces')}`, x, 318, '400 32px system-ui, sans-serif', r.mine ? gold : mute);

@@ -9,7 +9,7 @@
 import * as THREE from 'three';
 import { createSweep } from 'puzzle/sweep';
 
-export const PINCH_ON = 0.003, PINCH_OFF = 0.015, GRAB_R = 0.01, PIECE_GRAB_R = 0.008;   // a piece is taken only near its middle (a circle of 8 mm), the box within 1 cm of its surface
+export const PINCH_ON = 0.003, PINCH_OFF = 0.015, GRAB_R = 0.01, PIECE_GRAB_R = 0.008, ONSET = 0.015, FIRM = 0.007;   // ONSET: the pinch point is noted as the gap falls under 1.5 cm (what was aimed at, before the fingers close and the hand moves); FIRM: while the gap is under 7 mm the pose is "firm" — on release the piece goes back to its last firm pose (the opening of the fingers does not move it)   // a piece is taken only near its middle (a circle of 8 mm), the box within 1 cm of its surface
 export const TAP_DOWN = 0.003, TAP_UP = 0.012, TAP_WINDOW = 0.4;
 // 0.5 for beta is nearly a no-op in metres (+0.25 Hz at 0.5 m/s): a fast hand would lag. Start at 8, tune in the headset.
 export const FILTER = { minCutoff: 1.0, beta: 8, dCutoff: 1.0 };
@@ -91,7 +91,8 @@ export function createHands({ hands, getBoard, getBox = () => null, root, scene,
 
 	function startPinch(i, h, s) {
 		const board = getBoard();
-		const pt = toLocal(s.P), box = getBox();
+		const aim = s.onset && s.onset.distanceTo(s.P) < 0.025 ? s.onset : s.P;   // where the hand aimed, not where it has got to while closing
+		const pt = toLocal(aim), box = getBox(); s.onset = null;
 		const np = board.nearest(pt, PIECE_GRAB_R, true), nb = box ? box.nearest(pt, GRAB_R) : null;
 		if (!np && !nb) { s.empty = true; return; }
 		let thing;
@@ -109,7 +110,7 @@ export function createHands({ hands, getBoard, getBox = () => null, root, scene,
 		s.lost = 0;
 	}
 	function endPinch(s) {
-		if (s.grab) { s.grab.thing.release(); s.grab = null; }
+		if (s.grab) { const f = s.grab.firm; if (f) s.grab.thing.hold(f.pos, f.quat); s.grab.thing.release(); s.grab = null; }
 		s.empty = false;
 	}
 
@@ -136,6 +137,7 @@ export function createHands({ hands, getBoard, getBox = () => null, root, scene,
 			palmFrame(h, handedness(h), tmp, s.Q);
 			s.d = pinchDistance(h);
 			dots[i].position.copy(s.P);
+			if (!s.pinching) { if (s.d < ONSET) { if (!s.onset) s.onset = s.P.clone(); } else s.onset = null; }
 			if (!s.pinching && s.d < PINCH_ON) { s.pinching = true; startPinch(i, h, s); }
 			else if (s.pinching && s.d > PINCH_OFF) { s.pinching = false; endPinch(s); }
 			dots[i].material.color.setHex(s.pinching ? (s.grab ? 0x7dffa8 : 0xffd27a) : 0xffffff);
@@ -173,6 +175,7 @@ export function createHands({ hands, getBoard, getBox = () => null, root, scene,
 				const pos = new THREE.Vector3(), quat = new THREE.Quaternion();
 				Gm.decompose(pos, quat, tmp);
 				s.grab.thing.hold(pos, quat);
+				if (s.d < FIRM) s.grab.firm = { pos: pos.clone(), quat: quat.clone() };
 			} else if (!s.pinching) {
 				const near = board.nearest(toLocal(s.P), PIECE_GRAB_R, true);   // the one a pinch now would take
 				if (near && !hover) hover = near.piece;
