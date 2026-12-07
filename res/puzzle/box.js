@@ -92,7 +92,7 @@ export class Box {
 		// the piece count at the left edge of the picture, one under the other; hint, language, sound as round buttons at the right
 		// (the title with its signs is printed on top, the photo's own title underneath)
 		const mL = hw + ART.photoX - half, mR = hw - ART.photoX - half;
-		const count = new ChoicePanel({ settings: by('size'), width: mL - 0.006, height: 2 * half - 0.004, em: 0.0105, inactive: 0.68, vertical: true });
+		const count = new ChoicePanel({ settings: by('size'), width: mL - 0.006, height: 2 * half - 0.004, em: 0.0116, inactive: 0.68, vertical: true });
 		plane(count, -ART.photoY, this.lidObj, (-hw + ART.photoX - half) / 2);
 		const side = new ChoicePanel({ settings: by('hint', 'lang', 'sound'), width: mR - 0.006, height: 2 * half - 0.004, em: 0.0055, vertical: true, round: true });
 		plane(side, -ART.photoY, this.lidObj, (ART.photoX + half + hw) / 2);
