@@ -177,7 +177,7 @@ async function offerXR() {
 app.settings = createSettings({
 	getSize: () => N, setSize: n => select(n), start: () => { sound.unlock(); startGame(N); }, browse: () => app.chooseInXR && app.chooseInXR(), random: () => app.randomPick && app.randomPick(),
 	hint: () => hint(), getHints: () => (app.board ? app.board.hints : 0), canHint: () => { const b = app.board; return !!b && b.hints > 0 && !b.won && !(app.box && app.box.full); },
-	quit: () => app.xr && app.xr.end(),
+	quit: () => { if (app.xr) startGame(N, undefined, { boxed: true }); },   // ends this puzzle only: a fresh one, packed in the box (the session goes on)
 });
 function renderSettingsDom() {
 	const box = $('settings'); box.textContent = '';

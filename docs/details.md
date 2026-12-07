@@ -63,9 +63,11 @@ Five fingertips within 1.2 cm of the table (hysteresis 2 cm), not pinching, tell
 
 ## Calibration (`table.js`, `xr.js`)
 
-A flat hand, **palm down** (normal·up < −0.8; `?flip` in the URL turns the normal over if the chirality turns out opposite on the Quest), the palm and the four fingers (not the wrist, not the thumb: they lift) within **2 cm** in height, still (≤ 1.2 cm drift) for **1 s** → table height = their mean height − mean joint radius; the board's origin goes to the palm, its −z (the picture's top) to the fingers' direction. A ring around the hand shows progress. The board stays hidden until then. Afterwards, **both** hands flat for a second lay the table again. 
+A flat hand, **palm down** (normal·up < −0.8; `?flip` in the URL turns the normal over if the chirality turns out opposite on the Quest), the palm and the four fingers (not the wrist, not the thumb: they lift) within **2 cm** in height, still (≤ 1.2 cm drift) for **1 s** → table height = the lowest joint surface (y − radius) minus **PAD** (default 1 cm, `?pad=<cm>` in the URL to tune: the Quest's hand tracking floated 2–3 cm above the real table); the board's origin goes to the palm, its −z (the picture's top) to the fingers' direction. A ring around the hand shows progress. The board stays hidden until then. Afterwards, **both** hands flat for a second lay the table again. 
 
 ## XR session
+
+Quit (the round stop button on the lid) ends the puzzle, not the session: a fresh game packed in the box (`startGame(N, undefined, { boxed: true })`); the session ends with the page's XR button. `immersive-ar` is asked for twice before the virtual room (the first entry on a Quest was seen to land in an empty black room).
 
 `immersive-ar` with `hand-tracking` required, `local-floor` optional; if refused, `immersive-vr` and a virtual room. Framebuffer scale 1.3, foveation 0.3 (AWP's findings). 2D overlay is hidden while presenting.
 

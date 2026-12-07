@@ -24,8 +24,10 @@ export async function startXR({ app, fitCamera, input, onEnd }) {
 	const { renderer, scene, root, camera } = app.stage, { table } = app;
 	const init = { requiredFeatures: ['hand-tracking'], optionalFeatures: ['local-floor'] };
 	let mode = 'immersive-ar', session;
+	// passthrough first; the very first entry on a Quest can be refused while its permission dialog is up (then an empty
+	// black room followed): ask once more before giving in to the virtual room
 	try { session = await navigator.xr.requestSession('immersive-ar', init); }
-	catch { mode = 'immersive-vr'; session = await navigator.xr.requestSession('immersive-vr', init); }
+	catch { try { session = await navigator.xr.requestSession('immersive-ar', init); } catch { mode = 'immersive-vr'; session = await navigator.xr.requestSession('immersive-vr', init); } }
 	renderer.xr.setReferenceSpaceType('local-floor');
 	renderer.xr.setFramebufferScaleFactor(1.3);
 	await renderer.xr.setSession(session);

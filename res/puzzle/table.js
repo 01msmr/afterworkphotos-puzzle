@@ -43,21 +43,24 @@ export function createTable(root) {
 // ---- calibration: a hand laid flat on the table ------------------------------------------------
 // A hand flat on the table, palm DOWN (required; if the headset's chirality turns out the other way round,
 // `?flip` in the URL turns the palm's normal over), the four fingers and the palm within 2 cm in height
-// (the wrist and the thumb are left out: they lift), held still for 1 s → the table is their mean height minus the joint radius.
+// (the wrist and the thumb are left out: they lift), held still for 1 s → the table is the lowest joint surface minus PAD.
 // Its orientation is the way the fingers point.
 export const FLAT_RANGE = 0.02, HOLD_S = 1, STILL = 0.012;
+// The hand-tracking floats: a hand flat on the table was measured 2–3 cm too high on the Quest. The table is the lowest
+// joint surface of the flat hand, minus this much more (default 1 cm; `?pad=<cm>` in the URL to tune it in the headset).
+const PAD = (() => { const v = typeof location !== 'undefined' && new URLSearchParams(location.search).get('pad'); return v !== null && v !== false && isFinite(parseFloat(v)) ? parseFloat(v) / 100 : 0.01; })();
 
 export function flatHand(h, handedness = 'right') {
 	if (!isValid(h)) return null;
-	let lo = Infinity, hi = -Infinity, sum = 0, r = 0, n = 0;
+	let lo = Infinity, hi = -Infinity, low = Infinity, n = 0;
 	for (const k in h.joints) {
 		if (k === 'wrist' || k.startsWith('thumb')) continue;
 		const j = h.joints[k], y = j.position.y;
-		lo = Math.min(lo, y); hi = Math.max(hi, y); sum += y; r += j.jointRadius || 0; n++;
+		lo = Math.min(lo, y); hi = Math.max(hi, y); low = Math.min(low, y - (j.jointRadius || 0)); n++;
 	}
 	const f = palmFrame(h, handedness);
 	if (!n || hi - lo > FLAT_RANGE || f.normal.y > -0.8) return null;
-	return { y: sum / n - r / n, pos: f.pos.clone(), forward: f.forward };
+	return { y: low - PAD, pos: f.pos.clone(), forward: f.forward };
 }
 
 // feed it every frame; `progress` runs 0 → 1, and `done` is called once with {x, y, z, yaw}
