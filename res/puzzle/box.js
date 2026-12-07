@@ -102,6 +102,9 @@ export class Box {
 		// before a puzzle is chosen the picture's place is the button
 		const browsePic = new ChoicePanel({ settings: by('browse'), width: ART.photo, height: ART.photo, em: 0.0075 });
 		plane(browsePic, -ART.photoY, this.lidObj, ART.photoX); browsePic.enabled = () => !this.chosen;
+		// in the middle of the picture, while nothing is chosen or a game is won: another puzzle, or a random one
+		const mid = new ChoicePanel({ settings: by('other', 'random'), width: 0.075, height: 0.045, em: 0.0085, vertical: true });
+		plane(mid, -ART.photoY, this.lidObj, ART.photoX); mid.group.position.y = -0.0009; mid.enabled = () => this.asking;
 		// START and stop: the same size, in the lid's corner at the player's right; only the one that is active shows
 		const R = 0.012, cx = (ART.photoX + half + hw) / 2;   // under the round buttons, in their column
 		const under = hw + ART.photoY + half, cz = hw - (under + (2 * hw - under) * 0.46);   // level with the photo's title
@@ -111,8 +114,8 @@ export class Box {
 		plane(quit, cz, this.lidObj, cx); quit.group.position.y = -0.0009;
 		// START while no game runs (the box full, or a finished one), the stop button while one does
 		start.enabled = () => !this.running && this.chosen; quit.enabled = () => this.running;
-		this.ui = { count, side, start, quit, browse, browsePic };
-		this.panels = [count, side, start, quit, browse, browsePic];
+		this.ui = { count, side, start, quit, browse, browsePic, mid };
+		this.panels = [count, side, start, quit, browse, mid, browsePic];
 		this.syncSettings(false);
 	}
 	// another photo on the lid
@@ -120,8 +123,10 @@ export class Box {
 		this.mats.photo.map = tex; this.mats.photo.needsUpdate = true; this.photoPlane.visible = true;
 		if (meta !== this.meta || !this.chosen) { this.meta = meta; this.chosen = true; this.art.tex.userData.draw(); this._showButtons && this._showButtons(); }
 	}
+	// nothing chosen yet, or the game is won: the middle buttons offer another puzzle / a random one
+	get asking() { return !this.chosen || (!!this.board && this.board.won); }
 	get running() { return !this.full && !!this.board && !this.board.won; }
-	_showButtons() { const u = this.ui; if (!u) return; u.start.group.visible = !this.running && this.chosen; u.quit.group.visible = this.running; }
+	_showButtons() { const u = this.ui; if (!u) return; u.start.group.visible = !this.running && this.chosen; u.quit.group.visible = this.running; u.mid.group.visible = this.asking; }
 	syncSettings(animate = true) { this.panels.forEach(p => p.sync(animate)); }
 	refreshSettings() { this.panels.forEach(p => p.refresh()); }
 	// a new game on the same box: the pieces in again, the lid on, upright where the box stands
@@ -252,7 +257,7 @@ export class Box {
 		// velocity of the box (the pieces leave with it)
 		if (this._last) this.vel.copy(this.body.pos).sub(this._last).divideScalar(Math.max(dt, 1e-3));
 		this._last = this.body.pos.clone();
-		if (this.full && this.body.held && !this.lid.attached && this.tilt > this.pourDeg) {
+		if (this.full && this.chosen && this.body.held && !this.lid.attached && this.tilt > this.pourDeg) {   // (no puzzle chosen: nothing pours)
 			// pouring starts a game too: with the chosen piece count (the owner may swap the pieces first)
 			if (!this.poured) { this.poured = true; this.onPourStart && this.onPourStart(); }
 			if (this.full) this._pour(dt);

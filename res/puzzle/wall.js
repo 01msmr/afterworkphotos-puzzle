@@ -7,7 +7,7 @@ import * as THREE from 'three';
 import { t, onLang, themeLabel } from 'puzzle/i18n';
 import { boxCard } from 'puzzle/boxcard';
 import { loadMap, mapView, drawPlaceMap, pinAt } from 'puzzle/placemap';
-import { isValid, joint, pinchDistance } from 'puzzle/hands';
+import { isValid, joint, pinchDistance, pinchPoint } from 'puzzle/hands';
 
 // metres, in the wall's plane: x right, y up, the middle of the wall at 0
 export const L = {
@@ -21,6 +21,7 @@ export const L = {
 };
 L.gridH = L.grid.top - L.grid.bot; L.gridW = L.grid.x1 - L.grid.x0;
 L.cell = L.gridH / L.rows;
+const GRAB_ON = 0.008, GRAB_OFF = 0.02, GRAB_REACH = 0.05, PULL = 0.12, LOW = 0.22;   // pulling a box out: pinch it, bring it ≥ 12 cm off the wall and below 22 cm over the table, let go
 const PX = 2000, POOL = L.rows * 6, TAP = 0.01, CACHE = 90, TOUCH = 0, RELEASE = 0.012, HOVER = 0.04;
 const GOLD = '#ffcf5a', INK = '#f1ebe0';
 
@@ -185,6 +186,28 @@ export function createWall({ scene, renderer, catalog, onPick, current = () => n
 	let gone = false; onLang(() => { if (!gone) dirty.head = dirty.filter = dirty.pop = true; });   // (no way to unsubscribe: it just stops reacting)
 	loadMap().then(() => { mapOK = true; dirty.filter = true; }).catch(() => {});
 
+	// ---- a box pulled out of the wall: pinched, it follows the hand; let go over the table it is the choice
+	let tableY = 0; const gh = [{}, {}], wq = new THREE.Quaternion(), pw = new THREE.Vector3(), pl = new THREE.Vector3();
+	const ghostMat = new THREE.MeshBasicMaterial({ transparent: true, depthWrite: false, toneMapped: false }), ghost = new THREE.Mesh(new THREE.PlaneGeometry(L.cell * 1.25, L.cell * 1.25), ghostMat);
+	ghost.visible = false; ghost.renderOrder = 30; scene.add(ghost); own.push(ghostMat, ghost.geometry);
+	let heldIdx = -1;
+	const dropOK = () => { pl.copy(pw).applyMatrix4(inv); return pl.z > PULL && pw.y - tableY < LOW; };
+	function grabbing(i, h, hnd, pd) {
+		const G = gh[i];
+		if (G.idx != null) {
+			if (!hnd || pd > GRAB_OFF) {                                         // let go
+				const ok = hnd && dropOK(), p = items[G.idx]; G.idx = null; heldIdx = -1; ghost.visible = false;
+				if (ok && p) { close(); onPick(p); }
+			} else { pinchPoint(h, pw); ghost.position.copy(pw); group.getWorldQuaternion(wq); ghost.quaternion.copy(wq); ghostMat.color.set(dropOK() ? 0xffe39a : 0xffffff); }
+			return true;
+		}
+		const on = hnd && pd < GRAB_ON, began = on && !G.was; G.was = on;
+		if (began) {
+			pinchPoint(h, pw); pl.copy(pw).applyMatrix4(inv); const idx = Math.abs(pl.z) <= GRAB_REACH ? tileAt(pl.x, pl.y) : -1, e = idx >= 0 && pics.get(items[idx].id);
+			if (e && e.tex && heldIdx < 0) { G.idx = idx; heldIdx = idx; ghostMat.map = e.tex; ghostMat.needsUpdate = true; ghost.position.copy(pw); ghost.visible = true; }
+		}
+		return G.idx != null;
+	}
 	// ---- touching: one state per hand
 	const inv = new THREE.Matrix4(), v = new THREE.Vector3(), st = [{}, {}];
 	const regionAt = (x, y) => (inside(head, x, y) ? 'head' : inside(map, x, y) ? 'map' : inside(years, x, y) ? 'years' : inside(drops, x, y) ? 'drops' : popKind && inside(pop, x, y) ? 'pop' : tileAt(x, y) >= 0 || (x >= L.grid.x0 && x <= L.grid.x1 && y <= L.grid.top && y >= L.grid.bot) ? 'grid' : null);
@@ -212,6 +235,7 @@ export function createWall({ scene, renderer, catalog, onPick, current = () => n
 		group.updateWorldMatrix(true, false); inv.copy(group.matrixWorld).invert();
 		let hov = -1, dragging = false;
 		hands.forEach((h, i) => {
+			if (grabbing(i, h, isValid(h), isValid(h) ? pinchDistance(h) : 1)) return;
 			const s = st[i];
 			let ok = false, x = 0, y = 0, gap = 1;
 			if (isValid(h) && pinchDistance(h) >= 0.03) {                     // a pinch grabs, it does not touch
@@ -266,7 +290,7 @@ export function createWall({ scene, renderer, catalog, onPick, current = () => n
 			s.lift += (up - s.lift) * Math.min(1, 14 * dt);
 			s.mesh.visible = true; s.mesh.position.set(x, y, 0.004 + 0.012 * s.lift); s.mesh.scale.setScalar(1 + 0.08 * s.lift);
 			if (e.tex && s.mat.map !== e.tex) { s.mat.map = e.tex; s.mat.needsUpdate = true; }
-			s.mat.opacity = e.tex ? 1 : 0;
+			s.mat.opacity = e.tex ? (s.idx === heldIdx ? 0.25 : 1) : 0;
 			if (now && p.id === now.id) { mark.position.set(x, y, 0.0025); marked = true; }
 		}
 		mark.visible = marked; evict();
@@ -284,20 +308,21 @@ export function createWall({ scene, renderer, catalog, onPick, current = () => n
 	let lastHover = -1;
 
 	// standing in the air 0.65 m ahead of the head, facing it, leaning back a little, its lower edge above the table
-	function open(headPos, tableY, ahead = null) {
+	function open(headPos, tableY_, ahead = null) {
+		tableY = tableY_;
 		items = catalog.list(); pending = null; vel = 0; popKind = null; pop.mesh.visible = false; dirty.head = dirty.filter = dirty.pop = true; isOpen = true; group.visible = true;
 		const d = ahead || new THREE.Vector3(0, 0, -1);
-		group.position.set(headPos.x + d.x * 0.65, tableY + 0.4, headPos.z + d.z * 0.65);
+		group.position.set(headPos.x + d.x * 0.65, tableY_ + 0.4, headPos.z + d.z * 0.65);
 		group.lookAt(headPos.x, group.position.y, headPos.z); group.rotateX(-0.17);
 		const now = current(), i = now ? items.findIndex(p => p.id === now.id) : -1;
 		scroll = i < 0 ? 0 : Math.min(maxScroll(), Math.max(0, Math.floor(i / L.rows) * L.cell - L.cell));
 		group.updateWorldMatrix(true, false);
 	}
-	function close() { isOpen = false; group.visible = false; popKind = null; pop.mesh.visible = false; st.forEach(s => { s.down = false; }); }
+	function close() { gh.forEach(G => { G.idx = null; }); heldIdx = -1; ghost.visible = false; isOpen = false; group.visible = false; popKind = null; pop.mesh.visible = false; st.forEach(s => { s.down = false; }); }
 	function dispose() {
-		gone = true; unsub(); scene.remove(group);
+		gone = true; unsub(); scene.remove(group, ghost);
 		for (const o of own) o.dispose && o.dispose();
 		for (const e of pics.values()) e.tex && e.tex.dispose(); pics.clear();
 	}
-	return { group, open, close, update, dispose, tileAt, tilePos, get isOpen() { return isOpen; }, get scroll() { return scroll; }, set scroll(v) { scroll = v; }, get items() { return items; }, get pending() { return pending; }, get slots() { return slots; }, years, map, head, drops, pop, gripX, maxScroll, get popKind() { return popKind; }, get popItems() { return popItems; } };
+	return { group, open, close, update, dispose, tileAt, tilePos, get isOpen() { return isOpen; }, get scroll() { return scroll; }, set scroll(v) { scroll = v; }, get items() { return items; }, get pending() { return pending; }, get slots() { return slots; }, years, map, head, drops, pop, gripX, maxScroll, get held() { return heldIdx; }, pics, get ghost() { return ghost; }, get popKind() { return popKind; }, get popItems() { return popItems; } };
 }

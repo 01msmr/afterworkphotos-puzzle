@@ -11,11 +11,13 @@ import { sound } from 'puzzle/sound';
 import { lineText, textWidth, fontReady, disposeLetters } from 'puzzle/letters';
 import { isValid, joint, pinchDistance } from 'puzzle/hands';
 
-export function createSettings({ getSize, setSize, start, browse, hint, getHints = () => 0, canHint = () => true, quit, sizes = [8, 12, 16] }) {
+export function createSettings({ getSize, setSize, start, browse, random, hint, getHints = () => 0, canHint = () => true, quit, sizes = [8, 12, 16] }) {
 	return [
 		{ key: 'size', label: 'pieceCount', options: sizes.map(n => ({ v: n, text: String(n * n) })), get: getSize, set: setSize },
 		{ key: 'start', label: 'startBtn', kind: 'button', options: [{ v: 'go', text: () => t('startBtn') }], get: () => null, set: () => start && start() },
 		{ key: 'browse', label: 'chooseBtn', kind: 'button', style: 'ghost', options: [{ v: 'browse', text: '' }], get: () => null, set: () => browse && browse() },
+		{ key: 'other', label: 'newMotif', kind: 'button', style: 'pill', options: [{ v: 'other', text: () => t('newMotif') }], get: () => null, set: () => browse && browse() },
+		{ key: 'random', label: 'randomBtn', kind: 'button', style: 'pill', options: [{ v: 'random', text: () => t('randomBtn') }], get: () => null, set: () => random && random() },
 		{ key: 'hint', label: 'hint', kind: 'button', style: 'pill', short: () => getHints(), options: [{ v: 'hint', text: () => `${t('hint')} · ${getHints()}` }], get: () => null, set: () => hint && hint(), disabled: () => !canHint() },
 		{ key: 'quit', label: 'quit', kind: 'button', style: 'stop', options: [{ v: 'quit', text: '' }], get: () => null, set: () => quit && quit() },
 		{ key: 'lang', label: 'language', kind: 'toggle', options: [{ v: 'de', text: 'DE' }, { v: 'en', text: 'EN' }], get: getLang, set: setLang },
@@ -126,7 +128,7 @@ export class ChoicePanel {
 			}
 			if (isButton(s.setting) && s.setting.style === 'pill') {   // a small printed button: a light-rimmed pill with text
 				const off = s.setting.disabled && s.setting.disabled(), w = s.w * k * 0.96, h = this.em * 1.35 * k;
-				g.globalAlpha = off ? 0.4 : 1; g.strokeStyle = hov && !off ? GOLD : INK; g.fillStyle = hov && !off ? 'rgba(255,207,90,.28)' : 'rgba(255,255,255,.1)'; g.lineWidth = Math.max(2, this.em * k * 0.07);
+				g.globalAlpha = off ? 0.4 : 1; g.strokeStyle = hov && !off ? GOLD : INK; g.fillStyle = hov && !off ? 'rgba(255,207,90,.28)' : 'rgba(10,25,38,.72)'; g.lineWidth = Math.max(2, this.em * k * 0.07);
 				g.beginPath(); g.roundRect(x - w / 2, ym - h / 2, w, h, h / 2); g.fill(); g.stroke();
 				g.fillStyle = hov && !off ? GOLD : INK; g.font = `600 ${Math.round(this.em * 0.78 * k)}px system-ui, sans-serif`; g.fillText(s.str, x, ym); g.globalAlpha = 1;
 				continue;

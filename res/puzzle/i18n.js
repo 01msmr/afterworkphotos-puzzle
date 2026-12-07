@@ -3,7 +3,7 @@
 const STR = {
 	de: {
 		eyebrow: 'Puzzle des Tages', h1: 'Ein Foto, in Teile zerlegt', sub: 'Ort und Titel verraten wir erst, wenn es gelöst ist.',
-		chooseBtn: 'Anderes Puzzle wählen', confirmPick: 'Nochmal tippen: neues Puzzle?', themesLbl: 'Thema', allThemes: 'alle Themen', doneBtn: 'Fertig', browseTitle: 'Puzzle wählen', nPhotos: 'Puzzles', yearsLbl: 'Jahre', placesLbl: 'Orte', unknownPlace: 'unbekannt', allPlaces: 'alle Orte', resetFilter: 'Zurücksetzen', closeBtn: 'Schließen', noMatch: 'Kein Puzzle passt.',
+		chooseBtn: 'Anderes Puzzle wählen', confirmPick: 'Nochmal tippen: neues Puzzle?', themesLbl: 'Thema', newMotif: 'Neues Motiv', randomBtn: 'Zufall', allThemes: 'alle Themen', doneBtn: 'Fertig', browseTitle: 'Puzzle wählen', nPhotos: 'Puzzles', yearsLbl: 'Jahre', placesLbl: 'Orte', unknownPlace: 'unbekannt', allPlaces: 'alle Orte', resetFilter: 'Zurücksetzen', closeBtn: 'Schließen', noMatch: 'Kein Puzzle passt.',
 		sizeAria: 'Größe', suggested: 'Vorschlag', start: 'Puzzle starten', resume: 'Weiterspielen',
 		note: 'Am Tisch, in der Quest mit Handtracking — oder hier mit Maus und Finger.',
 		hint: 'Hinweis', hintTitle: 'Hinweis (H)', shuffle: 'Neu mischen', size: 'Größe', sizeTitle: 'Größe wählen',
@@ -14,7 +14,7 @@ const STR = {
 	},
 	en: {
 		eyebrow: 'Puzzle of the day', h1: 'A photo, cut into pieces', sub: 'Place and title stay secret until it is solved.',
-		chooseBtn: 'Choose another puzzle', confirmPick: 'Tap again: new puzzle?', themesLbl: 'Theme', allThemes: 'all themes', doneBtn: 'Done', browseTitle: 'Choose a puzzle', nPhotos: 'puzzles', yearsLbl: 'Years', placesLbl: 'Places', unknownPlace: 'unknown', allPlaces: 'all places', resetFilter: 'Reset', closeBtn: 'Close', noMatch: 'No puzzle matches.',
+		chooseBtn: 'Choose another puzzle', confirmPick: 'Tap again: new puzzle?', themesLbl: 'Theme', newMotif: 'New puzzle', randomBtn: 'Random', allThemes: 'all themes', doneBtn: 'Done', browseTitle: 'Choose a puzzle', nPhotos: 'puzzles', yearsLbl: 'Years', placesLbl: 'Places', unknownPlace: 'unknown', allPlaces: 'all places', resetFilter: 'Reset', closeBtn: 'Close', noMatch: 'No puzzle matches.',
 		sizeAria: 'Size', suggested: 'Suggested', start: 'Start puzzle', resume: 'Resume',
 		note: 'At the table, in the Quest with hand tracking — or here with mouse and finger.',
 		hint: 'Hint', hintTitle: 'Hint (H)', shuffle: 'Shuffle again', size: 'Size', sizeTitle: 'Choose size',

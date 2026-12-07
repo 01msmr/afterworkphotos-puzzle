@@ -782,7 +782,7 @@ await lf();
 const mkSettings = () => { const st = { n: 12, started: 0, hints: 3, hinted: 0, quit: 0, can: true }; const S = createSettings({ getSize: () => st.n, setSize: n => (st.n = n), start: () => st.started++, hint: () => st.hinted++, getHints: () => st.hints, canHint: () => st.can, quit: () => st.quit++ }); S.by = k => S.find(s => s.key === k); return { S, st }; };
 await row('settings: one list — piece count, START, hint, end, language, sound — with get/set; the piece count is only chosen, START starts', () => {
 	const { S, st } = mkSettings();
-	assert(S.map(s => s.key).join() === 'size,start,browse,hint,quit,lang,sound', 'the list');
+	assert(S.map(s => s.key).join() === 'size,start,browse,other,random,hint,quit,lang,sound', 'the list');
 	S.by('hint').set('hint'); S.by('quit').set('quit'); assert(st.hinted === 1 && st.quit === 1 && optionText(S.by('hint').options[0]) === 'TIPP · 3' || optionText(S.by('hint').options[0]).includes('· 3'), 'hint and end buttons, the hint shows what is left');
 	assert(S.by('size').options.map(optionText).join() === '64,144,256', 'sizes shown as piece counts');
 	S.by('size').set(16); assert(st.n === 16 && S.by('size').get() === 16 && st.started === 0, 'chosen, nothing started');
@@ -803,7 +803,7 @@ await row('settings: options on the lid — the chosen option in gold 3D letters
 	st.n = 16; p.setActive('size', 16, true);
 	assert(p.leaving.length === 0 && cur().letters.length === 3 && cur().v === 16 && cur().letters.every(L => Math.abs(L.mesh.scale.x - L.em) < 1e-9), 'changed at once, no animation');
 	const s0 = p.slots[0]; assert(p.slotAt(new THREE.Vector3(s0.cx, 0.01, 0)) === s0 && p.slotAt(new THREE.Vector3(0, 0.5, 0)) === null, 'slot hit test');
-	const all = new ChoicePanel({ settings: S, width: 0.168, height: 0.02, em: 0.0072, captions: true, align: 'center' }); assert(all.slots.length === 9 && all.slots.every(s => s.cx - s.w / 2 >= -0.084 - 1e-9 && s.cx + s.w / 2 <= 0.084 + 1e-9), 'nine slots (the dual options are one button each), all inside the panel'); all.sync(false); assert(Object.keys(all.shown).length === 1, 'only the piece count has a chosen one in 3D; buttons and toggles none');
+	const all = new ChoicePanel({ settings: S, width: 0.168, height: 0.02, em: 0.0072, captions: true, align: 'center' }); assert(all.slots.length === 11 && all.slots.every(s => s.cx - s.w / 2 >= -0.084 - 1e-9 && s.cx + s.w / 2 <= 0.084 + 1e-9), 'eleven slots (the dual options are one button each), all inside the panel'); all.sync(false); assert(Object.keys(all.shown).length === 1, 'only the piece count has a chosen one in 3D; buttons and toggles none');
 	p.dispose(); all.dispose();
 });
 const mkBoxS = () => { const r = mkBox(); const { S, st } = mkSettings(); r.box.addSettings(S); return { ...r, S, st }; };
@@ -811,11 +811,12 @@ await row('settings: every setting on the lid\'s top: count under the picture, h
 	const { box } = mkBoxS(); const { count, side, start } = box.ui;
 	box.lidObj.updateWorldMatrix(true, true);
 	const out = p => new THREE.Vector3(0, 0, 1).transformDirection(p.group.matrixWorld), up = p => new THREE.Vector3(0, 1, 0).transformDirection(p.group.matrixWorld), at = p => p.group.getWorldPosition(new THREE.Vector3());
-	assert(box.panels.length === 6, 'all settings on the lid\'s picture side, none on the walls');
+	assert(box.panels.length === 7, 'all settings on the lid\'s picture side, none on the walls');
 	for (const p of [count, side, start]) { assert(out(p).y > 0.99, 'on the lid\'s top, facing up'); assert(up(p).z < -0.99, 'its up points away from the player: readable from the front'); }
 	assert(at(count).x < box.body.pos.x - 0.04 && at(side).x > box.body.pos.x + 0.04, 'the count at the left edge of the picture, the round buttons at the right');
 	assert(Object.keys(count.shown).length === 1 && ![side, start].some(p => Object.keys(p.shown).length), 'gold letters only for the piece count; the buttons are printed flat');
 	assert(count.vertical && count.slots.length === 3 && count.slots[0].cy > count.slots[1].cy && count.slots[1].cy > count.slots[2].cy && side.vertical && side.round && side.slots.length === 3 && side.slots[0].cy > side.slots[1].cy && side.slots[1].cy > side.slots[2].cy && side.slots[0].setting.key === 'hint' && side.slots.filter(s => s.setting.kind === 'toggle').length === 2 && start.slots.length === 1 && box.ui.quit.slots.length === 1, 'what is where');
+	assert(box.ui.mid.slots.length === 2 && !box.asking, 'another puzzle / random in the middle, only asked for when needed'); box.chosen = false; assert(box.asking, 'nothing chosen'); box.chosen = true; box.board.won = true; assert(box.asking, 'a game won'); box.board.won = false;
 	assert(at(start).x > box.body.pos.x + 0.05 && at(start).z > box.body.pos.z + 0.05, 'START in the lid\'s corner at the player\'s right'); near(at(start).x, at(box.ui.quit).x, 1e-6); near(at(start).z, at(box.ui.quit).z, 1e-6, 'stop in the same place'); near(start.W, box.ui.quit.W, 1e-9, 'same size'); assert(at(start).y > box.body.pos.y + BOX.h + BOX.wall, 'flat on the lid');
 	for (const p of box.panels) for (const s of p.slots) assert(s.cx - s.w / 2 >= -p.W / 2 - 1e-9 && s.cx + s.w / 2 <= p.W / 2 + 1e-9, 'inside its panel');
 });
@@ -921,6 +922,21 @@ await row('wall: boxes in a grid that scrolls sideways by dragging, with a rubbe
 	const before = wall.items.length; touch(...itemAt(1)); lift(0, 0); wall.update(0.016, [H]);
 	assert(cat.state.themes.size === 1 && wall.items.length < before && wall.items.length > 0, 'a theme filters the puzzles: ' + before + ' → ' + wall.items.length);
 	touch(...itemAt(wall.popItems.length - 1)); lift(0, 0); cat.reset(); wall.update(0.016, [H]);
+	// pulling a box out of the wall: pinch it, carry it down to the table, let go
+	wall.open(new THREE.Vector3(0, 1.5, 0.5), 0.75, new THREE.Vector3(0, 0, -1)); picked.length = 0; wall.update(0.016, [H]);
+	for (const it of wall.items.slice(0, 12)) wall.pics.get(it.id).tex = new THREE.Texture();
+	wall.update(0.016, [H]);
+	const [gx5, gy5] = wall.tilePos(5);
+	const grabTo = (x, y, z, gap) => { H.set({ at, gap }); const w = wall.group.localToWorld(new THREE.Vector3(x, y, z)), d = w.sub(H.joints['index-finger-tip'].position); for (const k in H.joints) H.joints[k].position.add(d); wall.update(0.016, [H]); };
+	grabTo(gx5, gy5, 0.02, 0.05); grabTo(gx5, gy5, 0.02, 0.002);
+	assert(wall.held === 5 && wall.ghost.visible, 'a pinch on a box takes it out of the wall');
+	grabTo(0, -0.33, 0.1, 0.002); grabTo(gx5, gy5, 0.04, 0.05);
+	assert(picked.length === 0 && wall.isOpen && !wall.ghost.visible, 'let go near the wall: put back, nothing chosen');
+	grabTo(gx5, gy5, 0.02, 0.05); grabTo(gx5, gy5, 0.02, 0.002); grabTo(0, -0.33, 0.3, 0.002);
+	assert(wall.ghost.visible && wall.ghost.position.distanceTo(wall.group.localToWorld(new THREE.Vector3(0, -0.33, 0.3))) < 0.02, 'the box follows the hand');
+	grabTo(0, -0.33, 0.3, 0.05);
+	assert(picked.join() === wall.items[5].id && !wall.isOpen, 'let go over the table: that is the choice');
+	wall.open(new THREE.Vector3(0, 1.5, 0.5), 0.75, new THREE.Vector3(0, 0, -1)); wall.update(0.016, [H]);
 	// close
 	touch(WL.close.x, WL.head.y); lift(0, 0); assert(!wall.isOpen, 'close');
 	wall.dispose(); void first;

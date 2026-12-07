@@ -175,7 +175,7 @@ async function offerXR() {
 // one list (settings.js): on the box and the lid in the headset, here in the start card
 // the piece count is only chosen (N); the game starts with the START button (box, lid, start card)
 app.settings = createSettings({
-	getSize: () => N, setSize: n => select(n), start: () => { sound.unlock(); startGame(N); }, browse: () => app.chooseInXR && app.chooseInXR(),
+	getSize: () => N, setSize: n => select(n), start: () => { sound.unlock(); startGame(N); }, browse: () => app.chooseInXR && app.chooseInXR(), random: () => app.randomPick && app.randomPick(),
 	hint: () => hint(), getHints: () => (app.board ? app.board.hints : 0), canHint: () => { const b = app.board; return !!b && b.hints > 0 && !b.won && !(app.box && app.box.full); },
 	quit: () => app.xr && app.xr.end(),
 });
@@ -228,6 +228,8 @@ async function pick(photo) {
 	if (renderer.xr.isPresenting) startGame(N, undefined, { boxed: true });
 }
 app.pick = pick;
+// a random puzzle from what the filters let through (not the one on the table)
+app.randomPick = () => { const l = app.catalog.list().filter(p => !app.photo || p.id !== app.photo.id); if (l.length) pick(l[Math.floor(Math.random() * l.length)]); };
 
 // ---- boot ---------------------------------------------------------------------------------------------------------------
 (async () => {
