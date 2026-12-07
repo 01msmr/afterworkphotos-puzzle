@@ -139,8 +139,8 @@ export class ChoicePanel {
 				continue;
 			}
 			if (active && s.setting.badge) {   // the chosen value: a big gold puzzle piece with the number in it (no 3D letters)
-				const sz = Math.min(this.W * 0.92, (s.h || this.H) * 1.6) * k; drawPiece3D(g, x, ym, sz, 0);
-				g.fillStyle = '#16384f'; g.globalAlpha = 1; g.font = `800 ${Math.round(sz * 0.3)}px system-ui, sans-serif`; g.fillText(s.str, x + sz * 0.02, ym + sz * 0.02);
+				const sz = Math.min(this.W * 0.92, (s.h || this.H) * 1.6) * k; g.globalAlpha = 1;
+				drawPiece3D(g, x, ym, sz, -0.2, { knob: 0.5, label: s.str });   // the number is printed in the piece's own perspective
 				continue;
 			}
 			if (active && fontReady()) continue;       // the chosen one stands in 3D instead (flat gold without the font)
@@ -231,11 +231,11 @@ export function createPoker({ hands, getPanels, onChoose }) {
 }
 
 // the jigsaw-piece icon of a puzzle box: a square with a round-headed knob out on the top and right, a notch in on the bottom and left
-export function drawPiece(g, cx, cy, size, color) {
+export function drawPiece(g, cx, cy, size, color, knob = 1) {   // knob: how far the knobs and notches reach (1 = the symbol)
 	const L = size * 0.74, x0 = cx - L / 2 - L * 0.1, y0 = cy - L / 2 + L * 0.1, x1 = x0 + L, y1 = y0 + L;
 	// an edge from (ax, ay) to (bx, by); (ox, oy) points outwards; k = +1 a knob, -1 a notch
 	const edge = (ax, ay, bx, by, ox, oy, k) => {
-		const P = (u, v) => [ax + (bx - ax) * u + ox * L * v * k, ay + (by - ay) * u + oy * L * v * k];
+		const P = (u, v) => [ax + (bx - ax) * u + ox * L * v * knob * k, ay + (by - ay) * u + oy * L * v * knob * k];
 		const C = (u1, v1, u2, v2, u3, v3) => g.bezierCurveTo(...P(u1, v1), ...P(u2, v2), ...P(u3, v3));
 		g.lineTo(...P(0.4, 0)); C(0.4, 0.07, 0.31, 0.11, 0.31, 0.2); C(0.31, 0.33, 0.69, 0.33, 0.69, 0.2); C(0.69, 0.11, 0.6, 0.07, 0.6, 0); g.lineTo(bx, by);
 	};
