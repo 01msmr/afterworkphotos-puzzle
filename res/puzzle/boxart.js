@@ -49,7 +49,8 @@ function drawMiniBox(g, cx, cy, size, lying, alpha = 1, D = 4) {
 	g.save(); g.lineJoin = 'round';
 	for (const [n, vs, shade] of faces) {
 		if (rot(n[0], n[1], n[2])[2] - (n[1] ? 0 : 0) <= 0 && !n[1]) continue;   // closed solid: only the faces turned to the viewer
-		g.fillStyle = `rgba(${Math.round(244 * shade)},${Math.round(239 * shade)},${Math.round(230 * shade)},${alpha})`;
+		const mix = (face, bg) => Math.round(bg + (face * shade - bg) * alpha);   // dimmed = toward the field's colour, but opaque (no faces showing through each other)
+		g.fillStyle = `rgb(${mix(244, 20)},${mix(239, 80)},${mix(230, 110)})`;
 		g.beginPath(); vs.forEach((v, i) => { const [x, y] = pt(...v); g[i ? 'lineTo' : 'moveTo'](ox + x * sc, oy + y * sc); }); g.closePath(); g.fill();
 	}
 	g.restore();
