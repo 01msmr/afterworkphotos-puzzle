@@ -72,7 +72,7 @@ export function drawArt(c, photo = null, caption = '', placeholder = false) {
 	g.strokeRect(fx, fy, 2 * half * k, 2 * half * k);
 	if (placeholder) {   // no puzzle chosen yet: the grid of boxes, large, where the picture will be
 		const cell = ART.photo * k / 3, x0 = fx + (half - ART.photo / 2) * k, y0 = fy + (half - ART.photo / 2) * k; g.fillStyle = 'rgba(244,239,230,.96)';
-		for (let i = 0; i < 3; i++) for (let j = 0; j < 3; j++) { const cx = x0 + (i + 0.5) * cell, cy = y0 + (j + 0.5) * cell; drawMiniBox(g, cx, cy, cell * 0.8, false, 0.66); if (i === 2 && j === 2) drawDie(g, cx - cell * 0.03, cy + cell * 0.03, cell * 0.42); }   // the lower right box carries a die on its front (random)
+		for (let i = 0; i < 3; i++) for (let j = 0; j < 3; j++) { const cx = x0 + (i + 0.5) * cell, cy = y0 + (j + 0.5) * cell; drawMiniBox(g, cx, cy, cell * 0.8, i === 1 && j === 1, 0.66); if (i === 2 && j === 2) drawDie(g, cx - cell * 0.03, cy + cell * 0.03, cell * 0.42); }   // the lower right box carries a die on its front (random)
 	}
 	// the maker's name on top as wide as the picture; the two signs centred over the left and the right column
 	const band = fy, ym = band * 0.52, pic = 2 * half * k, fcx = fx + pic / 2, colL = fx / 2, colR = (fx + pic + c.width) / 2;
