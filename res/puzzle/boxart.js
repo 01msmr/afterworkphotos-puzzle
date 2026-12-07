@@ -72,7 +72,7 @@ export function drawArt(c, photo = null, caption = '', placeholder = false) {
 	g.strokeRect(fx, fy, 2 * half * k, 2 * half * k);
 	if (placeholder) {   // no puzzle chosen yet: the grid of boxes, large, where the picture will be
 		const cell = ART.photo * k / 3, x0 = fx + (half - ART.photo / 2) * k, y0 = fy + (half - ART.photo / 2) * k; g.fillStyle = 'rgba(244,239,230,.96)';
-		for (let i = 0; i < 3; i++) for (let j = 0; j < 3; j++) if (i !== 1 || j !== 1) drawMiniBox(g, x0 + (i + 0.5) * cell, y0 + (j + 0.5) * cell, cell * 0.8, false, 0.66);   // the middle is left for the buttons
+		for (let i = 0; i < 3; i++) for (let j = 0; j < 3; j++) { const cx = x0 + (i + 0.5) * cell, cy = y0 + (j + 0.5) * cell; if (i === 2 && j === 2) drawDie(g, cx, cy, cell * 0.5); else drawMiniBox(g, cx, cy, cell * 0.8, false, 0.66); }   // the lower right one is the die (random)
 	}
 	// the maker's name on top as wide as the picture; the two signs centred over the left and the right column
 	const band = fy, ym = band * 0.52, pic = 2 * half * k, fcx = fx + pic / 2, colL = fx / 2, colR = (fx + pic + c.width) / 2;
@@ -118,3 +118,10 @@ export const FAMILY = 'AWPBrand';
 let brandFont = null;
 export const loadBrandFont = () => brandFont ||= new FontFace(FAMILY, `url(${new URL('brand.woff' + new URL(import.meta.url).search, import.meta.url)})`, { weight: '700' })
 	.load().then(f => { document.fonts.add(f); return f; });
+
+// a die showing five: the random button in the placeholder grid
+function drawDie(g, cx, cy, size) {
+	g.save(); g.fillStyle = 'rgba(244,239,230,.96)'; g.beginPath(); g.roundRect(cx - size / 2, cy - size / 2, size, size, size * 0.2); g.fill();
+	g.fillStyle = '#16384f'; for (const [a, b] of [[-1, -1], [1, -1], [0, 0], [-1, 1], [1, 1]]) { g.beginPath(); g.arc(cx + a * size * 0.27, cy + b * size * 0.27, size * 0.08, 0, 7); g.fill(); }
+	g.restore();
+}
