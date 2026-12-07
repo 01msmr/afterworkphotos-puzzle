@@ -73,7 +73,10 @@ export function drawArt(c, photo = null, caption = '', placeholder = false) {
 	g.strokeRect(fx, fy, 2 * half * k, 2 * half * k);
 	if (placeholder) {   // no puzzle chosen yet: the grid of boxes, large, where the picture will be
 		const cell = ART.photo * k / 3, x0 = fx + (half - ART.photo / 2) * k, y0 = fy + (half - ART.photo / 2) * k; g.fillStyle = 'rgba(244,239,230,.96)';
-		for (let i = 0; i < 3; i++) for (let j = 0; j < 3; j++) { const cx = x0 + (i + 0.5) * cell, cy = y0 + (j + 0.5) * cell; const mid = i === 1 && j === 1, box = drawMiniBox(g, cx, cy, cell * 0.8, mid, mid ? 0.97 : 0.66); if (mid) drawFolderOn(g, box); if (i === 2 && j === 2) drawShuffle(g, cx - cell * 0.03, cy + cell * 0.03, cell * 0.4); }   // the lower right box carries a die on its front (random)
+		for (let i = 0; i < 3; i++) for (let j = 0; j < 3; j++) {   // all standing alike; the choice (middle, folder) and the random box (shuffle) bright, the others dim
+			const mid = i === 1 && j === 1, rnd = i === 2 && j === 2, box = drawMiniBox(g, x0 + (i + 0.5) * cell, y0 + (j + 0.5) * cell, cell * 0.8, false, mid || rnd ? 0.97 : 0.4);
+			if (mid) drawIconOn(g, box, FOLDER, 576, 512); if (rnd) drawIconOn(g, box, SHUFFLE, 512, 512);
+		}
 	}
 	// the maker's name on top as wide as the picture; the two signs centred over the left and the right column
 	const band = fy, ym = band * 0.52, pic = 2 * half * k, fcx = fx + pic / 2, colL = fx / 2, colR = (fx + pic + c.width) / 2;
@@ -122,13 +125,10 @@ export const loadBrandFont = () => brandFont ||= new FontFace(FAMILY, `url(${new
 
 // Font Awesome Free "shuffle" (CC BY 4.0, fontawesome.com), on the lower right box: the random button
 const SHUFFLE = new Path2D('M403.8 34.4c12-5 25.7-2.2 34.9 6.9l64 64c6 6 9.4 14.1 9.4 22.6s-3.4 16.6-9.4 22.6l-64 64c-9.2 9.2-22.9 11.9-34.9 6.9s-19.8-16.6-19.8-29.6V160H352c-10.1 0-19.6 4.7-25.6 12.8L284 229.3 244 176l31.2-41.6C293.3 110.2 321.8 96 352 96h32V64c0-12.9 7.8-24.6 19.8-29.6zM164 282.7L204 336l-31.2 41.6C154.7 401.8 126.2 416 96 416H32c-17.7 0-32-14.3-32-32s14.3-32 32-32H96c10.1 0 19.6-4.7 25.6-12.8L164 282.7zm274.6 188c-9.2 9.2-22.9 11.9-34.9 6.9s-19.8-16.6-19.8-29.6V416H352c-30.2 0-58.7-14.2-76.8-38.4L121.6 172.8c-6-8.1-15.5-12.8-25.6-12.8H32c-17.7 0-32-14.3-32-32s14.3-32 32-32H96c30.2 0 58.7 14.2 76.8 38.4L326.4 339.2c6 8.1 15.5 12.8 25.6 12.8h32V320c0-12.9 7.8-24.6 19.8-29.6s25.7-2.2 34.9 6.9l64 64c6 6 9.4 14.1 9.4 22.6s-3.4 16.6-9.4 22.6l-64 64z');
-// Font Awesome Free "folder-open" (CC BY 4.0) printed on the lying middle box's top face, in its perspective: the choice icon
+// Font Awesome Free "folder-open" (CC BY 4.0) the choice icon on the middle box's front
 const FOLDER = new Path2D('M56 225.6L32.4 296.2 32.4 96c0-35.3 28.7-64 64-64l138.7 0c13.8 0 27.3 4.5 38.4 12.8l38.4 28.8c5.5 4.2 12.3 6.4 19.2 6.4l117.3 0c35.3 0 64 28.7 64 64l0 16-365.4 0c-41.3 0-78 26.4-91.1 65.6zM477.8 448L99 448c-32.8 0-55.9-32.1-45.5-63.2l48-144C108 221.2 126.4 208 147 208l378.8 0c32.8 0 55.9 32.1 45.5 63.2l-48 144c-6.5 19.6-24.9 32.8-45.5 32.8z');
-function drawFolderOn(g, box) {   // the face is the unit square: x along the lid's width, y toward the viewer; the icon is 0.8 of it
-	const { pt, X, Y, Z } = box, o = pt(-X, Y, -Z), u = pt(X, Y, -Z), v = pt(-X, Y, Z);
+function drawIconOn(g, box, path, w, h) {   // printed on the box's front face in its perspective: the face is the unit square, the icon fills 0.55 of it
+	const { pt, X, Y, Z } = box, o = pt(-X, Y, Z), u = pt(X, Y, Z), v = pt(-X, 0, Z), f = 0.55 / Math.max(w, h);
 	g.save(); g.transform(u[0] - o[0], u[1] - o[1], v[0] - o[0], v[1] - o[1], o[0], o[1]);
-	const f = 0.8 / 576; g.translate(0.5 - 288 * f, 0.5 - 256 * f); g.scale(f, f); g.fillStyle = '#16384f'; g.fill(FOLDER); g.restore();
-}
-function drawShuffle(g, cx, cy, size) {   // (name kept: the random icon)
-	g.save(); g.translate(cx - size / 2, cy - size / 2); g.scale(size / 512, size / 512); g.fillStyle = '#16384f'; g.fill(SHUFFLE); g.restore();
+	g.translate(0.5 - w * f / 2, 0.5 - h * f / 2); g.scale(f, f); g.fillStyle = '#16384f'; g.fill(path); g.restore();
 }
