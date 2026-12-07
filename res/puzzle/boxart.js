@@ -72,7 +72,7 @@ export function drawArt(c, photo = null, caption = '', placeholder = false) {
 	g.strokeRect(fx, fy, 2 * half * k, 2 * half * k);
 	if (placeholder) {   // no puzzle chosen yet: the grid of boxes, large, where the picture will be
 		const cell = ART.photo * k / 3, x0 = fx + (half - ART.photo / 2) * k, y0 = fy + (half - ART.photo / 2) * k; g.fillStyle = 'rgba(244,239,230,.96)';
-		for (let i = 0; i < 3; i++) for (let j = 0; j < 3; j++) { const cx = x0 + (i + 0.5) * cell, cy = y0 + (j + 0.5) * cell; if (i === 2 && j === 2) drawDie(g, cx, cy, cell * 0.5); else drawMiniBox(g, cx, cy, cell * 0.8, false, 0.66); }   // the lower right one is the die (random)
+		for (let i = 0; i < 3; i++) for (let j = 0; j < 3; j++) { const cx = x0 + (i + 0.5) * cell, cy = y0 + (j + 0.5) * cell; drawMiniBox(g, cx, cy, cell * 0.8, false, 0.66); if (i === 2 && j === 2) drawDie(g, cx - cell * 0.03, cy + cell * 0.03, cell * 0.42); }   // the lower right box carries a die on its front (random)
 	}
 	// the maker's name on top as wide as the picture; the two signs centred over the left and the right column
 	const band = fy, ym = band * 0.52, pic = 2 * half * k, fcx = fx + pic / 2, colL = fx / 2, colR = (fx + pic + c.width) / 2;
@@ -119,9 +119,18 @@ let brandFont = null;
 export const loadBrandFont = () => brandFont ||= new FontFace(FAMILY, `url(${new URL('brand.woff' + new URL(import.meta.url).search, import.meta.url)})`, { weight: '700' })
 	.load().then(f => { document.fonts.add(f); return f; });
 
-// a die showing five: the random button in the placeholder grid
+// a die turned in space (three faces: 5 on top, 3 left, 2 right): the random button on the lower right box
 function drawDie(g, cx, cy, size) {
-	g.save(); g.fillStyle = 'rgba(244,239,230,.96)'; g.beginPath(); g.roundRect(cx - size / 2, cy - size / 2, size, size, size * 0.2); g.fill();
-	g.fillStyle = '#16384f'; for (const [a, b] of [[-1, -1], [1, -1], [0, 0], [-1, 1], [1, 1]]) { g.beginPath(); g.arc(cx + a * size * 0.27, cy + b * size * 0.27, size * 0.08, 0, 7); g.fill(); }
+	const u = [0.43 * size, 0.25 * size], v = [-0.43 * size, 0.25 * size], w = [0, 0.5 * size], T = [cx, cy - 0.5 * size];
+	const faces = [[T, u, v, '#fbf7ef', [[.25, .25], [.75, .25], [.5, .5], [.25, .75], [.75, .75]]],
+		[[T[0] + v[0], T[1] + v[1]], u, w, '#dcd5c6', [[.25, .25], [.5, .5], [.75, .75]]],
+		[[T[0] + u[0], T[1] + u[1]], v, w, '#bdb5a3', [[.3, .3], [.7, .7]]]];
+	g.save();
+	for (const [o, a, b, col, pips] of faces) {
+		g.save(); g.transform(a[0], a[1], b[0], b[1], o[0], o[1]);
+		g.fillStyle = col; g.fillRect(0, 0, 1, 1); g.strokeStyle = 'rgba(0,0,0,.25)'; g.lineWidth = 0.03; g.strokeRect(0, 0, 1, 1);
+		g.fillStyle = '#16384f'; for (const [x, y] of pips) { g.beginPath(); g.arc(x, y, 0.1, 0, 7); g.fill(); }
+		g.restore();
+	}
 	g.restore();
 }
