@@ -53,11 +53,13 @@ export const pinchPoint = (h, out = new THREE.Vector3()) => out.addVectors(joint
 // The palm's frame: x across (index side), z along the fingers, y the palm's normal (out of the palm).
 // For a right hand with the palm down and the fingers away, the index side is left: normal = x × z points down.
 // Unverified in the headset (chirality): see docs/details.md.
+// `?flip` in the URL: the palm's normal the other way (should the headset's left/right turn out opposite to the derivation)
+const FLIP = typeof location !== 'undefined' && new URLSearchParams(location.search).has('flip') ? -1 : 1;
 export function palmFrame(h, handedness = 'right', pos = new THREE.Vector3(), quat = new THREE.Quaternion()) {
 	const w = joint(h, 'wrist').position, mi = joint(h, 'middle-finger-metacarpal').position;
 	const x = new THREE.Vector3().subVectors(joint(h, 'index-finger-metacarpal').position, joint(h, 'pinky-finger-metacarpal').position).normalize();
 	const z = new THREE.Vector3().subVectors(mi, w).normalize();
-	const sign = handedness === 'left' ? -1 : 1;
+	const sign = (handedness === 'left' ? -1 : 1) * FLIP;
 	const y = new THREE.Vector3().crossVectors(x, z).multiplyScalar(sign).normalize();
 	x.crossVectors(z, y).normalize();   // square it up
 	const m = new THREE.Matrix4().makeBasis(x, y, z.crossVectors(x, y));

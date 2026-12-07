@@ -431,7 +431,7 @@ await row('table: not a flat hand (one finger joint 3 cm up), not a moving hand 
 	};
 	assert(run(), 'control');
 	assert(!run(h => { h.joints['index-finger-tip'].position.y += 0.03; }), 'bent');
-	assert(run(null, 'left'), 'either way up: the palm side (and so a wrong handedness) does not matter');
+	assert(!run(null, 'left'), 'palm up (a right hand read as a left one faces up): not accepted');
 	assert(run(h => { h.joints.wrist.position.y += 0.05; h.joints['thumb-tip'].position.y += 0.04; }), 'a lifted wrist and thumb do not matter');
 	const h = fakeHand(); let done = false; const cal = tbl.createCalibrator({ hands: [h], handedness: () => 'right', done: () => { done = true; } });
 	for (let i = 0; i < 120; i++) { h.set({ at: new THREE.Vector3(i * 0.004, 0.74, 0), gap: 0.05 }); cal.update(1 / 72); }
