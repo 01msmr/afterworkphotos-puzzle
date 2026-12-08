@@ -63,7 +63,7 @@ Five fingertips within 1.2 cm of the table (hysteresis 2 cm), not pinching, tell
 
 ## Calibration (`table.js`, `xr.js`)
 
-A flat hand, **palm down** (normal·up < −0.8; `?flip` in the URL turns the normal over if the chirality turns out opposite on the Quest), the palm and the four fingers (not the wrist, not the thumb: they lift) within **2 cm** in height, still (≤ 1.2 cm drift) for **1 s** → table height = the lowest joint surface (y − radius) minus **PAD** (default 0, `?pad=<cm>` in the URL to tune: the Quest's hand tracking floated 2–3 cm above the real table); the board's origin goes to the palm, its −z (the picture's top) to the fingers' direction. A ring around the hand shows progress. The board stays hidden until then. Afterwards, **both** hands flat for a second lay the table again. 
+A flat hand, **palm down** (normal·up < −0.8; `?flip` in the URL turns the normal over if the chirality turns out opposite on the Quest), all four fingers stretched (two fingers or a fist do not count; joint chain ≥ 90 % straight), the palm and the four fingers (not the wrist, not the thumb: they lift) within **2 cm** in height, still (≤ 1.2 cm drift) for **1 s** → table height = the lowest joint surface (y − radius) minus **PAD** (default 0, `?pad=<cm>` in the URL to tune: the Quest's hand tracking floated 2–3 cm above the real table); the board's origin goes to the palm, its −z (the picture's top) to the fingers' direction. A ring around the hand shows progress. The board stays hidden until then. Afterwards, **both** hands flat for a second lay the table again. 
 
 ## XR session
 

@@ -43,15 +43,27 @@ export function createTable(root) {
 // ---- calibration: a hand laid flat on the table ------------------------------------------------
 // A hand flat on the table, palm DOWN (required; if the headset's chirality turns out the other way round,
 // `?flip` in the URL turns the palm's normal over), the four fingers and the palm within 2 cm in height
-// (the wrist and the thumb are left out: they lift), held still for 1 s → the table is the median joint surface (y − radius) minus PAD.
+// (the wrist and the thumb are left out: they lift), all four fingers stretched (two fingers or a fist do not count), held still for 1 s → the table is the median joint surface (y − radius) minus PAD.
 // Its orientation is the way the fingers point.
 export const FLAT_RANGE = 0.02, HOLD_S = 1, STILL = 0.012;
 // The hand-tracking floats: a hand flat on the table was measured 2–3 cm too high on the Quest. The table is the lowest
 // joint surface of the flat hand, minus this much more (default 0; `?pad=<cm>` in the URL to tune it in the headset).
 const PAD = (() => { const v = typeof location !== 'undefined' && new URLSearchParams(location.search).get('pad'), n = v ? parseFloat(v.replace(',', '.')) : NaN; return isFinite(n) ? n / 100 : 0; })();   // 0,33 and 0.33 both read
 
+// A finger counts as stretched when its joint chain is nearly a straight line (curled: well below).
+export const STRAIGHT = 0.9;
+const CHAIN = ['metacarpal', 'phalanx-proximal', 'phalanx-intermediate', 'phalanx-distal', 'tip'];
+export function stretched(h) {
+	for (const f of ['index', 'middle', 'ring', 'pinky']) {
+		const ps = CHAIN.map(c => h.joints[f + '-finger-' + c]).filter(Boolean).map(j => j.position);
+		if (ps.length < 4) continue;   // joints not delivered: no verdict against it
+		let len = 0; for (let i = 1; i < ps.length; i++) len += ps[i].distanceTo(ps[i - 1]);
+		if (len < 1e-6 || ps[0].distanceTo(ps[ps.length - 1]) / len < STRAIGHT) return false;
+	}
+	return true;
+}
 export function flatHand(h, handedness = 'right') {
-	if (!isValid(h)) return null;
+	if (!isValid(h) || !stretched(h)) return null;
 	let lo = Infinity, hi = -Infinity, n = 0; const surf = [];
 	for (const k in h.joints) {
 		if (k === 'wrist' || k.startsWith('thumb')) continue;

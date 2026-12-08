@@ -465,6 +465,23 @@ await row('table: not a flat hand (one finger joint 3 cm up), not a moving hand 
 	for (let i = 0; i < 120; i++) { h.set({ at: new THREE.Vector3(i * 0.004, 0.74, 0), gap: 0.05 }); cal.update(1 / 72); }
 	assert(!done, 'moving');
 });
+await row('table: only an open hand counts — two stretched fingers with the others curled do not set (or turn) the table', () => {
+	const run = curl => {
+		const h = fakeHand('right'); h.set({ at: new THREE.Vector3(0, 0.74, 0), gap: 0.05 });
+		FING.forEach((f, k) => {   // a full chain per finger: straight along −z, or curled back (tip near the knuckle)
+			const x = (1.5 - k) * 0.02 * -1, c = curl.includes(f), J = (z, y = 0.74) => ({ position: new THREE.Vector3(x, y, z), jointRadius: 0.006 });
+			h.joints[f + '-finger-metacarpal'] = J(0); h.joints[f + '-finger-phalanx-proximal'] = J(-0.04);
+			h.joints[f + '-finger-phalanx-intermediate'] = c ? J(-0.05, 0.76) : J(-0.065); h.joints[f + '-finger-phalanx-distal'] = c ? J(-0.02, 0.77) : J(-0.085); h.joints[f + '-finger-tip'] = c ? J(0.0, 0.76) : J(-0.1);
+		});
+		let done = false; const cal = tbl.createCalibrator({ hands: [h], handedness: () => 'right', done: () => { done = true; } });
+		for (let i = 0; i < 120; i++) cal.update(1 / 72);
+		return done;
+	};
+	const FING = ['index', 'middle', 'ring', 'pinky'];
+	assert(run([]), 'open hand');
+	assert(!run(['ring', 'pinky']), 'two fingers');
+	assert(!run(FING), 'fist');
+});
 await row('table: calibrating once more needs both hands', () => {
 	const a = fakeHand(), c = fakeHand('left'); a.set({ at: new THREE.Vector3(-0.2, 0.74, 0) }); c.set({ at: new THREE.Vector3(0.2, 0.74, 0) });
 	let n = 0; const cal = tbl.createCalibrator({ hands: [a, c], handedness: h => h.userData.handedness, need: 2, done: () => n++ });
