@@ -134,4 +134,4 @@ German and English. `?lang=` wins, else the last choice (`localStorage` `awp-puz
 - **While the shelf (wall) is open** the hands do not touch the pieces at all (`hs.update` is skipped), so scrolling or picking cannot push the puzzle on the table around.
 - **2D** is not worked on any more (unimportant); it stays as it is.
 - **Where pieces overlap, a grab takes the smaller group first** (a single piece before a joined cluster), then the nearer, then the topmost (`Board.nearest` with `centre`).
-- **Joined pieces** (a snap) come down at once: the merged group settles to the table (or what lies under it), flat — it never stays in the air.
+- **Joined pieces** (a snap) come down at once: the merged group settles always onto the table, flat (never onto what lies under it) — it never stays in the air.

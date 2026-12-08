@@ -166,9 +166,9 @@ export class Board {
 		}
 		return top; // flat, every member of a group shares the origin's height
 	}
-	_startSettle(g) {
+	_startSettle(g, onTable = false) {
 		g.vy = 0;
-		g.motion = { type: 'settle', q: this._flatTarget(g), rest: this._restY(g) };
+		g.motion = { type: 'settle', q: this._flatTarget(g), rest: onTable ? T / 2 : this._restY(g) };
 	}
 	// out of the box: a thrown piece, gravity only; it lands, then settles like any dropped piece
 	spill(g, v) { g.boxed = false; g.held = false; g.motion = { type: 'ballistic', v: v.clone() }; }
@@ -309,7 +309,7 @@ export class Board {
 		this.groups.delete(from);
 		into.motion = null;
 		this._apply(into);
-		if (!into.held) this._startSettle(into);   // joined, it comes down to the table (or what lies under it), flat
+		if (!into.held) this._startSettle(into, true);   // joined, it always comes down flat onto the table
 	}
 
 	// ---- glows: a piece's outline lit for a moment (snap, hint, hover) ------------------------

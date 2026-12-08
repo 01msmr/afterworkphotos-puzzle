@@ -43,7 +43,7 @@ export function createTable(root) {
 // ---- calibration: a hand laid flat on the table ------------------------------------------------
 // A hand flat on the table, palm DOWN (required; if the headset's chirality turns out the other way round,
 // `?flip` in the URL turns the palm's normal over), the four fingers and the palm within 2 cm in height
-// (the wrist and the thumb are left out: they lift), all four fingers stretched (two fingers or a fist do not count), held still for 1 s → the table is the median joint surface (y − radius) minus PAD.
+// (the wrist and the thumb are left out: they lift), all four fingers stretched (two fingers or a fist do not count), held still for 1 s → the table is the lower-quartile joint surface (y − radius) minus PAD.
 // Its orientation is the way the fingers point.
 export const FLAT_RANGE = 0.02, HOLD_S = 1, STILL = 0.012;
 // The hand-tracking floats: a hand flat on the table was measured 2–3 cm too high on the Quest. The table is the lowest
@@ -72,8 +72,8 @@ export function flatHand(h, handedness = 'right') {
 	}
 	const f = palmFrame(h, handedness);
 	if (!n || hi - lo > FLAT_RANGE || f.normal.y > -0.8) return null;
-	surf.sort((a, b) => a - b);   // the median surface: better a little high (a grab forgives that) than under the real table
-	return { y: surf[Math.floor(surf.length * 0.5)] - PAD, pos: f.pos.clone(), forward: f.forward };
+	surf.sort((a, b) => a - b);   // lower quartile: the median came out a touch high, the lowest would risk sinking under the real table
+	return { y: surf[Math.floor(surf.length * 0.25)] - PAD, pos: f.pos.clone(), forward: f.forward };
 }
 
 // feed it every frame; `progress` runs 0 → 1, and `done` is called once with {x, y, z, yaw}
