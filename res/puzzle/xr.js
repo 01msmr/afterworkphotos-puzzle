@@ -101,7 +101,8 @@ export async function startXR({ app, fitCamera, input, onEnd }) {
 				const flat = hands.map(hd => hd.joints && hd.joints['middle-finger-metacarpal']).filter(Boolean)[0];
 				if (flat) ring.position.copy(flat.position);
 			}
-			if (calibrated) { hs.update(dt); if (app.box) app.box.update(dt); poker.update(dt); wall.update(dt, hands); }
+			if (calibrated) { if (!wall.isOpen) hs.update(dt);   // while the shelf is open the hands leave the pieces alone
+				 if (app.box) app.box.update(dt); poker.update(dt); wall.update(dt, hands); }
 		},
 		// a new game replaces the board: the box stays where it is, filled again — its piece-count
 		// buttons then show the new choice (a restored game has no box)

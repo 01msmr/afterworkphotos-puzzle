@@ -130,3 +130,6 @@ German and English. `?lang=` wins, else the last choice (`localStorage` `awp-puz
 - **The win's picture in the headset** floats 1 m ahead at eye height but never lets its summary (1.1 widths below its middle) sink below 12 cm over the table: with low eyes (seated) it gets smaller (down to 30 cm wide) and then higher.
 - **The dial** (the passive hand turning the held piece) is forgiving: all five fingertips within 2 cm of the table (3 cm once on), **one** may lift (the thumb), the palm at any height, a thumb close to the index finger is no pinch (and starts no grab); so turning again and again keeps working. A gold gear (Font Awesome Free "gear", CC BY 4.0) lies on the table under the turning hand and turns with the piece.
 - **Snapping** now clicks within **5 mm / 5°** (was 4 mm / 3°).
+- **Holding a piece:** it turns about the table's vertical only (yaw from the hand), whatever the hand's tilt — no free 3D turning. Turn the hand right over (the piece's up past ∓0.3 with hysteresis) and it is flipped face down/up. The box and its lid still follow the hand freely.
+- **While the shelf (wall) is open** the hands do not touch the pieces at all (`hs.update` is skipped), so scrolling or picking cannot push the puzzle on the table around.
+- **2D** is not worked on any more (unimportant); it stays as it is.

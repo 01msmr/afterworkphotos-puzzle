@@ -315,6 +315,16 @@ await row('hands: pinch is a surface distance — closes < 0.3 cm, opens > 1.5 c
 	assert(run(0.002), '0.2 cm closes'); assert(run(0.01), '1 cm stays closed'); assert(run(0.014), '1.4 cm stays closed');
 	assert(!run(0.016), '1.6 cm opens'); assert(!run(0.01), '1 cm stays open');
 });
+await row('hands: a held piece turns about the vertical only (the hand may tilt), and turned right over it is flipped', () => {
+	const b = mkBoard(8); place(b, 5, new THREE.Vector3(0, T / 2, 0), 20);
+	const h = fakeHand(); const { api } = mkHands(b, [h]); const g = b.pieces[5].group;
+	const at = gap => { h.set({ at: new THREE.Vector3(0, 0.012, 0), gap }); const mid = tip(h).clone().add(h.joints['thumb-tip'].position).multiplyScalar(0.5); const sh = new THREE.Vector3(0.004, 0.006, 0).sub(mid); for (const k in h.joints) h.joints[k].position.add(sh); return new THREE.Vector3(0.004, 0.006, 0); };
+	const c = at(0.05); api.update(1 / 72); at(0.002); api.update(1 / 72); assert(api.state[0].grab, 'holding');
+	const turn = deg => { const o = at(0.002), q = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(1, 0, 0), deg * Math.PI / 180); for (const k in h.joints) h.joints[k].position.sub(o).applyQuaternion(q).add(o); for (let i = 0; i < 3; i++) api.update(1 / 72); };
+	turn(60); assert(b.up(g) > 0.999, 'tilted hand, flat piece: ' + b.up(g).toFixed(3));
+	turn(180); assert(b.up(g) < -0.999, 'the hand turned right over: the piece is face down: ' + b.up(g).toFixed(3));
+	turn(0); assert(b.up(g) > 0.999, 'and back: face up again');
+});
 await row('hands: grabbing keeps the offset — the piece does not jump; it follows, and drops on release', () => {
 	const b = mkBoard(8); place(b, 5, new THREE.Vector3(0, T / 2, 0), 20);
 	const h = fakeHand(); const { api } = mkHands(b, [h]);
