@@ -24,7 +24,7 @@ export function saveSoon(id, get, ms = 400) {
 	timer = setTimeout(() => saveGame(id, get()), ms);
 }
 
-// the fastest times per photo and size: { 8: seconds, 12: …, 16: … } under the key `best:<id>`
+// the fastest times per photo and size: { 7: seconds, 10: …, 14: … } under the key `best:<id>`
 export const loadBest = id => run('readonly', s => s.get('best:' + id)).then(b => b || {}).catch(() => ({}));
 // returns { best, record }: the table with this time in it, and whether it beat the old one
 export async function saveBest(id, N, sec) {

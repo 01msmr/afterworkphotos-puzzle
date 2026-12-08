@@ -18,8 +18,8 @@ export function headlines(photo) {
 	const d = up(photo.desc), p = up(photo.place);
 	return { title: d || p || 'AFTERWORKPHOTOS', place: d && p ? p : '' };
 }
-export const SIZES_SHOWN = [8, 12, 16];
-// "64 Teile 3:12 · 144 Teile 12:31 · 256 Teile —" as rows for the card and the DOM
+export const SIZES_SHOWN = [7, 10, 14];
+// "49 Teile 3:12 · 100 Teile 12:31 · 196 Teile —" as rows for the card and the DOM
 export const bestRows = (best, N) => SIZES_SHOWN.map(n => ({ n, pieces: n * n, text: best[n] != null ? timeText(best[n]) : '—', mine: n === N }));
 
 export function winWave(board, fromIdx) {

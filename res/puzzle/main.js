@@ -26,7 +26,7 @@ const table = createTable(root);
 const app = { stage, table, board: null, photo: null, xr: null, debug: params.has('debug') };
 window.puzzle = app; // the bench and the console reach in here
 
-let xrOn = false, suggestedN = 0, finale = null, photoTex = null, iconTex = null, iconBitmap = null, bitmap = null, material = null, input = null, saved = null, N = 12;
+let xrOn = false, suggestedN = 0, finale = null, photoTex = null, iconTex = null, iconBitmap = null, bitmap = null, material = null, input = null, saved = null, N = 10;
 const maxAniso = Math.min(8, renderer.capabilities.getMaxAnisotropy());
 
 // ---- the 2D camera: straight down, the picture's top at the screen's top ---------------------

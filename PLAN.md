@@ -65,7 +65,7 @@ afterworkphotos-puzzle/
 | Thema | Entscheidung |
 |---|---|
 | Pfad | `/puzzle/`, Einstieg `/puzzle/?id=<awp-id>`; ohne `id` → **Tagesfoto** (neuestes Foto in `photos.json`) |
-| Auflösungen | **8×8 / 12×12 / 16×16 = 64 / 144 / 256** (Uli, 2026-12-05; ersetzt 49/100/196). Quadratische Teile. |
+| Auflösungen | **7×7 / 10×10 / 14×14 = 49 / 100 / 196** (nach dem ersten Quest-Test; vorher 8/12/16). Quadratische Teile. |
 | Größe | Teile immer **2,5 cm** → 20 / 30 / **40 cm** Kantenlänge (Uli, 2026-12-05) |
 | Vorschlag | eine der drei Stufen wird vorgewählt, aus Bildanalyse (s. Phase 2) |
 | Zuschnitt | **bei jedem Spiel neu zufällig** (Seed nur im Spielstand, nicht teilbar) |

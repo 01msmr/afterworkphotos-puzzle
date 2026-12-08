@@ -1,6 +1,6 @@
 // A first guess at the size from the picture: much detail and few calm areas → the finest cut,
 // a calm picture → the coarsest. 128 px grey, Sobel for the detail, 8 px tiles for the calm.
-export const SIZES = [8, 12, 16];
+export const SIZES = [7, 10, 14];
 // thresholds: the thirds of the AWP stock (438 photos, 2026-12-05: score p33 = 0.077, p66 = 0.137;
 // the bench prints the three reference photos so a drift shows)
 export const CUTS = { low: 0.077, high: 0.137 };

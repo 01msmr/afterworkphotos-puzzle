@@ -11,7 +11,7 @@ import { sound } from 'puzzle/sound';
 import { lineText, textWidth, fontReady, disposeLetters } from 'puzzle/letters';
 import { isValid, joint, pinchDistance } from 'puzzle/hands';
 
-export function createSettings({ getSize, setSize, start, browse, random, hint, getHints = () => 0, canHint = () => true, quit, sizes = [8, 12, 16] }) {
+export function createSettings({ getSize, setSize, start, browse, random, hint, getHints = () => 0, canHint = () => true, quit, sizes = [7, 10, 14] }) {
 	let askUntil = 0;   // quit asks first: the stop button turns red with a tick for 4 s, a second press within that ends the puzzle
 	return [
 		{ key: 'size', label: 'pieceCount', options: sizes.map(n => ({ v: n, text: String(n * n) })), get: getSize, set: setSize },

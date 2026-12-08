@@ -6,7 +6,7 @@ Status: phases 0–6 of `PLAN.md` are built and pass the bench; the hand code ha
 
 | Plan | Built | Why |
 |---|---|---|
-| 7 / 10 / 14 → 49 / 100 / 196 pieces | **8 / 12 / 16 → 64 / 144 / 256** | Uli's choice. Pieces are a fixed **2.5 cm** (`S`, `board.js`) → 20 / 30 / 40 cm. |
+| 8 / 12 / 16 → 64 / 144 / 256 pieces | **7 / 10 / 14 → 49 / 100 / 196** | Uli's choice (changed back after the first Quest test). Pieces are a fixed **2.5 cm** (`S`, `board.js`) → 17.5 / 25 / 35 cm. Best times of the old sizes stay in the store, unused. |
 | snap 8 mm / 6° | **5 mm / 5°** (was 4 mm / 3°; +1 mm, +2° after the first Quest test) | Uli's choice (`SNAP_MM`, `SNAP_DEG`). |
 | — | all pieces start face up | Uli's choice (`FLIPPED_SHARE = 0`, and `BOX_BACK_SHARE = 0` for what pours from the box — the plan said half face down); flipping (double tap, right click) stays. |
 | grab radius 2 cm | **1 cm** | Uli's choice (`GRAB_R`). |
@@ -107,7 +107,7 @@ German and English. `?lang=` wins, else the last choice (`localStorage` `awp-puz
 - `catalog.js`: filter state over `photos.json` (years range, places), `list()`, `yearCounts()`, `onChange`.
 - `browse2d.js`: DOM overlay `#browse` — dual-grip year bar with histogram, map (`placemap.js`, `map.json` from `scripts/make_map.py`) plus dropdown for places, grid of rendered box cards.
 - `boxart.js` (shared print: brand title top, gold piece symbol, photo, frame) and `boxcard.js` (small WebGL renderer, picture side facing the viewer); `main.js` `usePhoto`/`pick` switch the puzzle photo.
-- Lid layout: on top the 3 × 3 box sign + brand name + piece symbol centred together, the photo, the piece count (64/144/256) stacked at its left edge (`vertical` ChoicePanel), hint/language/sound as round buttons at its right (`round` ChoicePanel), the photo's own AWP title printed under the photo (`photoTitle`, also on the choice cards), START disc centred, quit circle beside it (START only when not running, quit only when running).
+- Lid layout: on top the 3 × 3 box sign + brand name + piece symbol centred together, the photo, the piece count (49/100/196) stacked at its left edge (`vertical` ChoicePanel), hint/language/sound as round buttons at its right (`round` ChoicePanel), the photo's own AWP title printed under the photo (`photoTitle`, also on the choice cards), START disc centred, quit circle beside it (START only when not running, quit only when running).
 - Headset: `wall.js` — a wall in the air (0.92 × 0.62 m, 0.65 m ahead of the head, leaning back 10°, bottom above the table), opened/closed by the invisible `browse` button over the printed title on the lid (`app.chooseInXR`). Left: map (pins toggle places, "all places" pill) and the year bar with two grips; right: a grid of three rows of rendered boxes (`boxcard.js`) that scrolls sideways, a pool of 18 meshes keyed by item index, pictures made lazily (LRU 90), clipped to the grid by two clipping planes. Touch = fingertip surface on the plane (like the lid); a sideways drag scrolls (swing, rubber band), a tap chooses (more than 1 cm of movement is no tap); while a game runs the first tap only asks (`confirmPick`). The current puzzle's box is marked gold; the wall opens scrolled to it. The sign on the lid (3 × 3 boxes, the middle one lying) is printed by `boxart.js`.
 - To verify in the headset: reach and fatigue of the wall, hover distance, scroll feel, legibility of the map pins.
 
