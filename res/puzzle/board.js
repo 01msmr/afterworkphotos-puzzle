@@ -6,6 +6,7 @@ import { cut, mulberry32 } from 'puzzle/cut';
 import { pieceGeometry, T } from 'puzzle/piece';
 
 export const S = 0.03;                 // a piece's edge: 3 cm, whatever the grid
+export const GRAB_SLACK = 0.03;   // a pinch up to 3 cm above (or below) a piece still takes it, if it is over its middle
 export const SNAP_MM = 5, SNAP_DEG = 5; // where a piece clicks home
 const FLIPPED_SHARE = 0;                // loose pieces that start face down (all face up)
 const UP = new THREE.Vector3(0, 1, 0);
@@ -123,7 +124,7 @@ export class Board {
 	distance(p, pt, centre = false) {
 		this._gm(p.group, _m); _m2.multiplyMatrices(_m, p.rel).invert();
 		_v.copy(pt).applyMatrix4(_m2);
-		if (centre) return Math.hypot(_v.x, _v.z, Math.max(Math.abs(_v.y) - T / 2, 0));
+		if (centre) return Math.hypot(_v.x, _v.z, Math.max(Math.abs(_v.y) - T / 2 - GRAB_SLACK, 0));   // a grab is forgiving in height: the table may be a little off the real one
 		const dx = Math.max(Math.abs(_v.x) - S * 0.5, 0), dz = Math.max(Math.abs(_v.z) - S * 0.5, 0), dy = Math.max(Math.abs(_v.y) - T / 2, 0);
 		return Math.hypot(dx, dy, dz);
 	}
@@ -308,6 +309,7 @@ export class Board {
 		this.groups.delete(from);
 		into.motion = null;
 		this._apply(into);
+		if (!into.held) this._startSettle(into);   // joined, it comes down to the table (or what lies under it), flat
 	}
 
 	// ---- glows: a piece's outline lit for a moment (snap, hint, hover) ------------------------

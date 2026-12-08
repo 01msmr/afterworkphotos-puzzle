@@ -325,6 +325,14 @@ await row('hands: where pieces overlap, a grab takes the single piece rather tha
 	b.pieces[30].group.pos.x += 0.1; b._apply && b._apply(b.pieces[30].group);
 	assert(b.nearest(pt, 0.008, true).piece.group.pieces.length === 2, 'nothing else there: the cluster');
 });
+await row('hands: a grab forgives the height (up to 3 cm above a piece, over its middle); a snap sends the joined group down to the table', () => {
+	const b = mkBoard(8); place(b, 3, home(b, 3)); const c = b.pose(b.pieces[3]).pos.clone();
+	assert(b.nearest(c.clone().add(new THREE.Vector3(0.004, 0.025, 0)), 0.008, true), '2.5 cm above, 4 mm aside: taken');
+	assert(!b.nearest(c.clone().add(new THREE.Vector3(0.004, 0.045, 0)), 0.008, true), '4.5 cm above: not');
+	assert(!b.nearest(c.clone().add(new THREE.Vector3(0.015, 0.0, 0)), 0.008, true), '1.5 cm aside: not');
+	const b2 = mkBoard(8); place(b2, 0, home(b2, 0)); place(b2, 1, home(b2, 1));
+	const j = b2.trySnap(b2.pieces[1].group); assert(j.length > 0 && b2.pieces[0].group.motion && b2.pieces[0].group.motion.type === 'settle', 'joined: it settles');
+});
 await row('hands: a held piece turns about the vertical only (the hand may tilt), and turned right over it is flipped', () => {
 	const b = mkBoard(8); place(b, 5, new THREE.Vector3(0, T / 2, 0), 20);
 	const h = fakeHand(); const { api } = mkHands(b, [h]); const g = b.pieces[5].group;
@@ -439,7 +447,7 @@ await row('table: a flat palm held still for 1 s sets the table (mean joint heig
 	assert(!got, 'not before a second'); assert(cal.progress > 0.5);
 	for (let i = 0; i < 30; i++) cal.update(1 / 72);
 	assert(got, 'done');
-	near(got.y, 0.74 - 0.0058 - 0.0033, 0.002, 'height: the lowest joint surface minus the pad (0.33 cm)'); near(got.x, 0.3, 1e-6); near(got.z, -0.5, 1e-6);
+	near(got.y, 0.74 - 0.0058, 0.002, 'height: the median joint surface'); near(got.x, 0.3, 1e-6); near(got.z, -0.5, 1e-6);
 	near(got.yaw, 0, 1e-3, 'fingers away = −z = yaw 0');
 });
 await row('table: not a flat hand (one finger joint 3 cm up), not a moving hand → no calibration', () => {

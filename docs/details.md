@@ -63,7 +63,7 @@ Five fingertips within 1.2 cm of the table (hysteresis 2 cm), not pinching, tell
 
 ## Calibration (`table.js`, `xr.js`)
 
-A flat hand, **palm down** (normal·up < −0.8; `?flip` in the URL turns the normal over if the chirality turns out opposite on the Quest), the palm and the four fingers (not the wrist, not the thumb: they lift) within **2 cm** in height, still (≤ 1.2 cm drift) for **1 s** → table height = the lowest joint surface (y − radius) minus **PAD** (default 0.33 cm, `?pad=<cm>` in the URL to tune: the Quest's hand tracking floated 2–3 cm above the real table); the board's origin goes to the palm, its −z (the picture's top) to the fingers' direction. A ring around the hand shows progress. The board stays hidden until then. Afterwards, **both** hands flat for a second lay the table again. 
+A flat hand, **palm down** (normal·up < −0.8; `?flip` in the URL turns the normal over if the chirality turns out opposite on the Quest), the palm and the four fingers (not the wrist, not the thumb: they lift) within **2 cm** in height, still (≤ 1.2 cm drift) for **1 s** → table height = the lowest joint surface (y − radius) minus **PAD** (default 0, `?pad=<cm>` in the URL to tune: the Quest's hand tracking floated 2–3 cm above the real table); the board's origin goes to the palm, its −z (the picture's top) to the fingers' direction. A ring around the hand shows progress. The board stays hidden until then. Afterwards, **both** hands flat for a second lay the table again. 
 
 ## XR session
 
@@ -123,7 +123,7 @@ German and English. `?lang=` wins, else the last choice (`localStorage` `awp-puz
 ## Hands: changes after the first Quest test
 
 - **Grab:** a piece is taken only within **8 mm of its middle** (`PIECE_GRAB_R`, `Board.nearest(pt, max, centre)`), the box/lid within 1 cm of the surface. The pinch point is noted as the gap falls under 1.5 cm (`ONSET`) and that is what is aimed at; while the gap is under 7 mm (`FIRM`) the held pose is remembered and a **release puts the piece back to its last firm pose** (opening the fingers does not push it).
-- **Table:** first laid by one flat palm (1 s); later both flat hands for 1 s only **correct the height** (> 5 mm off), the box and pieces stay. Once the puzzle is begun (a piece was touched) this is harder, so that it cannot happen by accident: the two flat hands **side by side (palms within 25 cm), still for 2 s**, and only a correction over 1 cm counts. Height = median over the hold of the 20 % quantile of the finger/palm joint surfaces, minus `PAD` 0.33 cm.
+- **Table:** first laid by one flat palm (1 s); later both flat hands for 1 s only **correct the height** (> 5 mm off), the box and pieces stay. Once the puzzle is begun (a piece was touched) this is harder, so that it cannot happen by accident: the two flat hands **side by side (palms within 25 cm), still for 2 s**, and only a correction over 1 cm counts. Height = median over the hold of the median of the finger/palm joint surfaces (y − radius), minus `PAD` (default 0; `?pad=<cm>`): rather a little too high than under the real table. A grab forgives that: a pinch within 8 mm *sideways* of a piece's middle takes it up to **3 cm above** it (`GRAB_SLACK`).
 - **After a win** the box comes home (`Box.home`, in front of the player, lid on) when the animation is over: START / another puzzle (the middle box) / random (the shuffle box) can be reached.
 - **Quit** asks: the stop disc turns red with a tick for 4 s, a second press ends the puzzle. The title and the 3 × 3 sign in front of it are one larger hit area.
 - The win's texts are all gold (dark outline), no panels.
@@ -134,3 +134,4 @@ German and English. `?lang=` wins, else the last choice (`localStorage` `awp-puz
 - **While the shelf (wall) is open** the hands do not touch the pieces at all (`hs.update` is skipped), so scrolling or picking cannot push the puzzle on the table around.
 - **2D** is not worked on any more (unimportant); it stays as it is.
 - **Where pieces overlap, a grab takes the smaller group first** (a single piece before a joined cluster), then the nearer, then the topmost (`Board.nearest` with `centre`).
+- **Joined pieces** (a snap) come down at once: the merged group settles to the table (or what lies under it), flat — it never stays in the air.
