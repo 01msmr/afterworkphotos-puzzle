@@ -133,3 +133,4 @@ German and English. `?lang=` wins, else the last choice (`localStorage` `awp-puz
 - **Holding a piece:** it turns about the table's vertical only (yaw from the hand), whatever the hand's tilt — no free 3D turning. Turn the hand right over (the piece's up past ∓0.3 with hysteresis) and it is flipped face down/up. The box and its lid still follow the hand freely.
 - **While the shelf (wall) is open** the hands do not touch the pieces at all (`hs.update` is skipped), so scrolling or picking cannot push the puzzle on the table around.
 - **2D** is not worked on any more (unimportant); it stays as it is.
+- **Where pieces overlap, a grab takes the smaller group first** (a single piece before a joined cluster), then the nearer, then the topmost (`Board.nearest` with `centre`).

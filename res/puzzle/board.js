@@ -112,7 +112,11 @@ export class Board {
 		for (const p of this.pieces) {
 			if (p.group.held || p.group.boxed) continue;
 			const d = this.distance(p, pt, centre);
-			if (d < bd - 1e-5 || (best && Math.abs(d - bd) < 1e-5 && p.wpos.y > best.wpos.y)) { bd = d; best = p; }
+			if (d >= max) continue;
+			// among overlapping ones (a grab): the smaller group first — a single piece before a joined cluster —, then the nearer, then the topmost
+			const better = !best || (centre && p.group.pieces.length !== best.group.pieces.length ? p.group.pieces.length < best.group.pieces.length
+				: d < bd - 1e-5 || (Math.abs(d - bd) < 1e-5 && p.wpos.y > best.wpos.y));
+			if (better) { bd = d; best = p; }
 		}
 		return best ? { piece: best, dist: bd } : null;
 	}

@@ -315,6 +315,16 @@ await row('hands: pinch is a surface distance — closes < 0.3 cm, opens > 1.5 c
 	assert(run(0.002), '0.2 cm closes'); assert(run(0.01), '1 cm stays closed'); assert(run(0.014), '1.4 cm stays closed');
 	assert(!run(0.016), '1.6 cm opens'); assert(!run(0.01), '1 cm stays open');
 });
+await row('hands: where pieces overlap, a grab takes the single piece rather than one joined into a cluster', () => {
+	const b = mkBoard(8);
+	place(b, 3, home(b, 3)); place(b, 11, home(b, 11)); b.trySnap(b.pieces[11].group);
+	assert(b.pieces[3].group.pieces.length === 2, 'two joined');
+	place(b, 30, home(b, 3).add(new THREE.Vector3(0.003, T, 0.002)), 40);        // a single one lying on top of the joined piece
+	const pt = b.pose(b.pieces[3]).pos.clone(); pt.y += T;
+	assert(b.nearest(pt, 0.008, true).piece === b.pieces[30], 'the single one');
+	b.pieces[30].group.pos.x += 0.1; b._apply && b._apply(b.pieces[30].group);
+	assert(b.nearest(pt, 0.008, true).piece.group.pieces.length === 2, 'nothing else there: the cluster');
+});
 await row('hands: a held piece turns about the vertical only (the hand may tilt), and turned right over it is flipped', () => {
 	const b = mkBoard(8); place(b, 5, new THREE.Vector3(0, T / 2, 0), 20);
 	const h = fakeHand(); const { api } = mkHands(b, [h]); const g = b.pieces[5].group;
