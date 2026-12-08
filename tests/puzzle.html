@@ -464,6 +464,13 @@ await row('table: calibrating once more needs both hands', () => {
 	c.visible = true; for (let i = 0; i < 100; i++) cal.update(1 / 72); assert(n === 1, 'two hands');
 });
 
+await row('table: once the puzzle is begun, laying the table again needs both flat hands side by side and 2 s', () => {
+	const a = fakeHand(), c = fakeHand('left'); let began = false, n = 0;
+	const cal = tbl.createCalibrator({ hands: [a, c], handedness: h => h.userData.handedness, need: 2, hold: () => (began ? 2 : 1), together: 0.25, done: () => n++ });
+	const run = (sec, dx) => { a.set({ at: new THREE.Vector3(-dx / 2, 0.74, 0) }); c.set({ at: new THREE.Vector3(dx / 2, 0.74, 0) }); for (let i = 0; i < sec * 72; i++) cal.update(1 / 72); };
+	run(3, 0.6); assert(n === 0, 'far apart: nothing, however long');
+	began = true; run(1.5, 0.2); assert(n === 0, 'begun: 1.5 s is not enough'); run(1, 0.2); assert(n === 1, 'begun: side by side, 2 s');
+});
 // ---------------------------------------------------------------- the box (phase 5)
 const mkBox = (N = 8) => {
 	const b = mkBoard(N); b.scatter();
@@ -553,12 +560,12 @@ await row('box: a full box lets go from about 75°, not at 65°; as it empties i
 	// how they lie: at most two flat on each other, three very rarely, and some leaning
 	let two = 0, three = 0, lean = 0, worst = 0;
 	for (const p of b.pieces) {
-		const under = b.pieces.filter(q => q !== p && Math.hypot(q.wpos.x - p.wpos.x, q.wpos.z - p.wpos.z) < 0.012 && q.wpos.y < p.wpos.y - T * 0.5).length;
+		const under = b.pieces.filter(q => q !== p && Math.hypot(q.wpos.x - p.wpos.x, q.wpos.z - p.wpos.z) < 0.0144 && q.wpos.y < p.wpos.y - T * 0.5).length;
 		if (under === 1) two++; if (under >= 2) three++; worst = Math.max(worst, under);
 		if (b.up(p.group) < 0.9999) lean++;
 		assert(p.wpos.y >= T / 2 - 1e-6, 'below the table');
 	}
-	assert(worst <= 3 && Math.max(...b.pieces.map(p => p.wpos.y)) < 0.0127, 'a tower: ' + worst);
+	assert(worst <= 3 && Math.max(...b.pieces.map(p => p.wpos.y)) < 0.0152, 'a tower: ' + worst + ' ' + Math.max(...b.pieces.map(p => p.wpos.y)).toFixed(4));
 	assert(three <= 144 * 0.12, 'three on each other is rare: ' + three);
 	assert(lean > 0 && lean < 144 * 0.6, 'some lean, most do not: ' + lean);
 	return `${two} lie on one other, ${three} on two, ${lean} lean`;

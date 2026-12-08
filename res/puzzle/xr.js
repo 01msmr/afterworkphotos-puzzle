@@ -71,8 +71,10 @@ export async function startXR({ app, fitCamera, input, onEnd }) {
 	const hand = h => h.userData.handedness || 'right';
 	// first: one hand; later: both hands flat for a moment lays the table again
 	// later, both hands flat on the table for a second only corrects its height (and only if it is off by over 5 mm): the box and the pieces stay where they are
-	const retable = ({ y }) => { if (Math.abs(y - root.position.y) > 0.005) { root.position.y = y; sound.snap(); } };
-	let cal = createCalibrator({ hands, handedness: hand, need: 1, done: r => { apply(r); cal = createCalibrator({ hands, handedness: hand, need: 2, done: retable }); } });
+	// once the puzzle is begun it is hard to do by accident: the hands side by side (within 25 cm), 2 s still, and only a correction over 1 cm counts
+	const started = () => !!(app.board && app.board.touched);
+	const retable = ({ y }) => { if (Math.abs(y - root.position.y) > (started() ? 0.01 : 0.005)) { root.position.y = y; sound.snap(); } };
+	let cal = createCalibrator({ hands, handedness: hand, need: 1, done: r => { apply(r); cal = createCalibrator({ hands, handedness: hand, need: 2, hold: () => (started() ? 2 : 1), together: 0.25, done: retable }); } });
 
 	// the photo choice: a wall in the air, opened by the title on the lid
 	const wall = createWall({ scene, renderer, catalog: app.catalog, onPick: p => app.pick(p), current: () => app.photo, busy: () => !!(app.box && app.box.running) });

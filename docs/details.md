@@ -123,7 +123,7 @@ German and English. `?lang=` wins, else the last choice (`localStorage` `awp-puz
 ## Hands: changes after the first Quest test
 
 - **Grab:** a piece is taken only within **8 mm of its middle** (`PIECE_GRAB_R`, `Board.nearest(pt, max, centre)`), the box/lid within 1 cm of the surface. The pinch point is noted as the gap falls under 1.5 cm (`ONSET`) and that is what is aimed at; while the gap is under 7 mm (`FIRM`) the held pose is remembered and a **release puts the piece back to its last firm pose** (opening the fingers does not push it).
-- **Table:** first laid by one flat palm (1 s); later both flat hands for 1 s only **correct the height** (> 5 mm off), the box and pieces stay. Height = median over the hold of the 20 % quantile of the finger/palm joint surfaces, minus `PAD` 0.33 cm.
+- **Table:** first laid by one flat palm (1 s); later both flat hands for 1 s only **correct the height** (> 5 mm off), the box and pieces stay. Once the puzzle is begun (a piece was touched) this is harder, so that it cannot happen by accident: the two flat hands **side by side (palms within 25 cm), still for 2 s**, and only a correction over 1 cm counts. Height = median over the hold of the 20 % quantile of the finger/palm joint surfaces, minus `PAD` 0.33 cm.
 - **After a win** the box comes home (`Box.home`, in front of the player, lid on) when the animation is over: START / another puzzle (the middle box) / random (the shuffle box) can be reached.
 - **Quit** asks: the stop disc turns red with a tick for 4 s, a second press ends the puzzle. The title and the 3 × 3 sign in front of it are one larger hit area.
 - The win's texts are all gold (dark outline), no panels.

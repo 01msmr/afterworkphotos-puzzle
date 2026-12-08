@@ -65,17 +65,18 @@ export function flatHand(h, handedness = 'right') {
 }
 
 // feed it every frame; `progress` runs 0 → 1, and `done` is called once with {x, y, z, yaw}
-export function createCalibrator({ hands, handedness, need = 1, done }) {
+export function createCalibrator({ hands, handedness, need = 1, done, hold = () => HOLD_S, together = 0 }) {   // hold(): seconds; together: the two palms within this many metres of each other
 	let t = 0, ref = null, progress = 0, ys = [];   // ys: the table height of every frame of the hold — the median is taken
 	return {
 		get progress() { return progress; },
 		update(dt) {
 			const flats = hands.map((h, i) => flatHand(h, handedness(h, i))).filter(Boolean);
-			if (flats.length < need) { t = 0; ref = null; progress = 0; ys = []; return; }
+			const apart = need >= 2 && together && flats.length >= 2 && flats[0].pos.distanceTo(flats[1].pos) > together;   // a deliberate gesture: the two flat hands side by side
+			if (flats.length < need || apart) { t = 0; ref = null; progress = 0; ys = []; return; }
 			const c = flats.reduce((a, f) => a.add(f.pos), new THREE.Vector3()).divideScalar(flats.length);
 			if (!ref || c.distanceTo(ref) > STILL) { ref = c; t = 0; ys = []; }
-			t += dt; ys.push(flats.reduce((a, q) => a + q.y, 0) / flats.length); progress = Math.min(1, t / HOLD_S);
-			if (t >= HOLD_S) {
+			t += dt; const H = hold(); ys.push(flats.reduce((a, q) => a + q.y, 0) / flats.length); progress = Math.min(1, t / H);
+			if (t >= H) {
 				const f = flats[0], fw = flats.reduce((a, q) => a.add(q.forward), new THREE.Vector3()).setY(0).normalize();
 				ys.sort((a, b) => a - b); const y = ys[Math.floor(ys.length / 2)];
 				t = 0; ref = null; progress = 0; ys = [];
