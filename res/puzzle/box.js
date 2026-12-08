@@ -7,6 +7,7 @@
 // the lid are "things" for the hands: pos, quat, grab, hold, release.
 import * as THREE from 'three';
 import { T, cardboardNormal } from 'puzzle/piece';
+import { S } from 'puzzle/board';
 import { ChoicePanel, drawPiece } from 'puzzle/settings';
 import { t } from 'puzzle/i18n';
 import { onLang } from 'puzzle/i18n';
@@ -169,7 +170,7 @@ export class Box {
 
 	// ---- the pieces inside --------------------------------------------------------------------------
 	pack() {
-		const b = this.board, inner = BOX.w - 2 * BOX.wall - 0.004, pitch = 0.0268, per = Math.floor(inner / pitch);
+		const b = this.board, inner = BOX.w - 2 * BOX.wall - 0.004, pitch = S * 1.072, per = Math.floor(inner / pitch);
 		const rnd = () => Math.random() - 0.5;
 		let n = 0;
 		this.queue = [];

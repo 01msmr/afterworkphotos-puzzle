@@ -6,7 +6,7 @@ Status: phases 0–6 of `PLAN.md` are built and pass the bench; the hand code ha
 
 | Plan | Built | Why |
 |---|---|---|
-| 8 / 12 / 16 → 64 / 144 / 256 pieces | **7 / 10 / 14 → 49 / 100 / 196** | Uli's choice (changed back after the first Quest test). Pieces are a fixed **2.5 cm** (`S`, `board.js`) → 17.5 / 25 / 35 cm. Best times of the old sizes stay in the store, unused. |
+| 8 / 12 / 16 → 64 / 144 / 256 pieces | **7 / 10 / 14 → 49 / 100 / 196** | Uli's choice (changed back after the first Quest test). Pieces are a fixed **3 cm** (`S`, `board.js`; was 2.5) → 21 / 30 / 42 cm; the box packs them at a pitch of 1.072 · S. Best times of the old sizes stay in the store, unused. |
 | snap 8 mm / 6° | **5 mm / 5°** (was 4 mm / 3°; +1 mm, +2° after the first Quest test) | Uli's choice (`SNAP_MM`, `SNAP_DEG`). |
 | — | all pieces start face up | Uli's choice (`FLIPPED_SHARE = 0`, and `BOX_BACK_SHARE = 0` for what pours from the box — the plan said half face down); flipping (double tap, right click) stays. |
 | grab radius 2 cm | **1 cm** | Uli's choice (`GRAB_R`). |
